@@ -20,6 +20,7 @@ import {
   getEmployerPipeline,
   findEmployerCandidates,
   updateApplicationInterest,
+  getEmployerApplication,
 } from './application.controller';
 
 const router = Router();
@@ -192,6 +193,23 @@ router.get('/employer', requireAuth, requireRole('EMPLOYER'), getEmployerPipelin
  *       404: { description: Job not found or not the employer's }
  */
 router.get('/employer/find-candidates', requireAuth, requireRole('EMPLOYER'), findEmployerCandidates);
+
+/**
+ * @swagger
+ * /api/v1/applications/employer/{id}:
+ *   get:
+ *     summary: One application for the employer's candidate page
+ *     description: Same shape as an item of GET /applications/employer, plus the candidate's other applications to this employer. Only for the employer's own jobs.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Application, candidate and other applications }
+ *       404: { description: Not found or not the employer's }
+ */
+router.get('/employer/:id', requireAuth, requireRole('EMPLOYER'), getEmployerApplication);
 
 /**
  * @swagger

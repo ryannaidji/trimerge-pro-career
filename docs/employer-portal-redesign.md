@@ -184,3 +184,18 @@ Tests: 13 workflow checks (pipeline, counts, search, marks, privacy, Interviewin
 ## Single company (Nov 28)
 
 TriMerge is the only company using the platform: every employer account is a TriMerge recruiter. The company profile page was removed and the job-post page shows no company name. Gerri mentioned a possible SaaS later (see `gerri-feedback-2026-11-13.md`); multi-company support would then need a `companyId` on users, jobs and applications.
+
+## Candidate page (Nov 28)
+
+Clicking a candidate (list, Find candidates, notifications) opens `/employer/candidates/<applicationId>` inside the portal, like Indeed's candidate view:
+
+- **Navigation:** "Back to candidates" plus "2 of 20" and previous / next through the page of results the recruiter came from (kept in `sessionStorage`).
+- **Header:** name, desired role and experience, location, the job applied to with the date, Email and Call buttons.
+- **Tabs:**
+  - **Resume:** the PDF is shown in the page. It is fetched with the recruiter's token and displayed from a `blob:` URL, so `frame-src` allows `blob:`. Word files get a download button.
+  - **Application:** the cover letter, the cover letter file, and the U.S. citizenship answer.
+  - **Profile:** summary, skills, links.
+- **Side column:** hiring stage (emails the candidate), private mark (✓ / ? / ✗), contact details, and the candidate's other applications to TriMerge jobs.
+- **API:** `GET /api/v1/applications/employer/:id` (own jobs only) returns the application and `otherApplications`.
+
+The side panel that opened over the list is removed. The shared types and controls live in `candidates/candidateShared.tsx`.

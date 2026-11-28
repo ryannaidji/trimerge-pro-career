@@ -91,7 +91,7 @@ export default function AcceptInviteClient() {
           <div>
             <div className="tp-kicker">Create your account</div>
             <h2 style={{ margin: "0.35rem 0 0", fontSize: "2rem", letterSpacing: "-0.04em" }}>Welcome to TriMerge</h2>
-            <p className="tp-lead" style={{ marginTop: "0.6rem" }}>Your account will use <strong>{invite.email}</strong>.</p>
+            <p className="tp-lead" style={{ marginTop: "0.6rem", overflowWrap: "anywhere" }}>Your account will use <strong>{invite.email}</strong>.</p>
           </div>
           <label style={{ display: "grid", gap: "0.45rem" }}>
             <span style={{ fontWeight: 800 }}>Full name</span>

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Candidate page like Indeed (`/employer/candidates/<applicationId>`): back link with "2 of 20" and previous / next, header with job and contact buttons, Resume (PDF shown in the page) / Application / Profile tabs, side column with hiring stage, private mark, contact and other applications; notifications open it directly. API `GET /api/v1/applications/employer/:id`.
 - Employer accounts by invitation (`docs/employer-invitations.md`): admins invite TriMerge recruiters from a new "Recruiter invitations" tab in `/admin` (email sent, link also shown); the recruiter sets name and password on `/accept-invite` and lands in the employer portal. API `POST/GET/DELETE /api/v1/invitations`, `POST /api/v1/invitations/lookup`, `POST /api/v1/invitations/accept`; `WEB_APP_URL` setting.
 - Employer Candidates page (portal phase 3, Indeed-style): job selector, hiring-stage tabs with counts, search, sort, private ✓ / ? / ✗ marks with a filter, candidate rows with role, experience, skills and activity, and a side panel with contact details, status, files and cover letter.
 - Find candidates: people who applied to the employer's other jobs and fit the selected job (rule-based, no AI), with fit score, matching skills and "Invite by email"; "Matches" link in the jobs table.

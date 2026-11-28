@@ -214,6 +214,10 @@ r = await api(`/api/v1/applications/employer?jobId=${jobId}`, { token: employerT
 const pipelineRow = r.data?.applications?.find((a) => a.id === applicationId);
 step('Employer: candidates pipeline lists the applicant with stage counts', r.status === 200 && !!pipelineRow && r.data?.counts?.ALL >= 1 && r.data?.counts?.SHORTLISTED >= 1, `status ${r.status}`);
 step('Employer: pipeline shows the candidate summary', pipelineRow?.candidate?.title === 'Cloud Engineer (AWS)' || pipelineRow?.candidate?.skills?.includes('AWS'), JSON.stringify(pipelineRow?.candidate?.title));
+r = await api(`/api/v1/applications/employer/${applicationId}`, { token: employerToken });
+step('Employer: candidate page loads one application', r.status === 200 && r.data?.application?.id === applicationId && Array.isArray(r.data?.otherApplications), `status ${r.status}`);
+r = await api(`/api/v1/applications/employer/${applicationId}`, { token: candidateToken });
+step('Security: candidates cannot open the employer candidate page', r.status === 403, `status ${r.status}`);
 r = await api('/api/v1/applications/employer?search=casey&status=SHORTLISTED', { token: employerToken });
 step('Employer: pipeline search and stage filter', r.status === 200 && r.data?.applications?.some((a) => a.id === applicationId), `status ${r.status}`);
 r = await api(`/api/v1/applications/${applicationId}/interest`, { method: 'PATCH', token: employerToken, body: { interest: 'MAYBE' } });
