@@ -19,6 +19,7 @@ authentication (`requireAuth`), role (`requireRole`) and ownership (in the servi
 | Employer profile by id | `GET /employers/:id` | ✔ | any | public company info |
 | Jobs | `POST /jobs`, `GET /jobs/employer/*` | ✔ | EMPLOYER | own jobs |
 | Jobs | `PATCH/DELETE /jobs/employer/tags/:name` | ✔ | EMPLOYER | own jobs only (`employerId` filter); tags are `select: false`, never returned by public, candidate or admin job responses |
+| Applications | `GET /applications/employer`, `GET /applications/employer/find-candidates`, `PATCH /applications/:id/interest` | ✔ | EMPLOYER | own jobs only; `interest` is `select: false`; find-candidates excludes candidates hidden from talent search |
 | Jobs | `PUT/DELETE /jobs/:id` | ✔ | EMPLOYER | `job.employerId === user` |
 | Jobs | `GET /jobs`, `GET /jobs/:id` | ✔ | any | – |
 | Public jobs | `GET /public/jobs`, `GET /public/jobs/:id` | – | – | open jobs only |

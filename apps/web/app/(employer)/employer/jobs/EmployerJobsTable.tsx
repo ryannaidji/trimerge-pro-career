@@ -243,6 +243,7 @@ export default function EmployerJobsTable({ refreshKey, onEdit, onChanged }: {
                         <div className="emp-counts">
                           <Link href={candidatesHref}><strong>{job.candidates?.total ?? 0}</strong> All</Link>
                           <Link href={candidatesHref}><strong>{job.candidates?.new ?? 0}</strong> New</Link>
+                          <Link href={`/employer/candidates?jobId=${encodeURIComponent(job.id)}&tab=find`}><strong aria-hidden="true">›</strong> Matches</Link>
                         </div>
                       )}
                     </td>

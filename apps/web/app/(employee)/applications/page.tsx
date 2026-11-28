@@ -6,11 +6,11 @@ import { useEffect, useState } from 'react';
 import { departmentLabel } from '@/app/util/departments';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Briefcase, MapPin, Clock, CheckCircle2, XCircle, Star, Eye } from 'lucide-react';
+import { Briefcase, MapPin, Clock, CheckCircle2, XCircle, Star, Eye, CalendarDays } from 'lucide-react';
 import { API_URL } from '@/app/util/apiUrl';
 import SlowRequestNotice from '@/app/components/ui/SlowRequestNotice';
 
-type ApiStatus = 'PENDING' | 'REVIEWED' | 'SHORTLISTED' | 'REJECTED' | 'HIRED';
+type ApiStatus = 'PENDING' | 'REVIEWED' | 'SHORTLISTED' | 'INTERVIEWING' | 'REJECTED' | 'HIRED';
 
 type Application = {
   id: string;
@@ -24,6 +24,7 @@ const statusConfig: Record<ApiStatus, { label: string; icon: typeof Clock; backg
   PENDING: { label: 'Submitted', icon: Clock, background: '#DBEAFE', color: '#1D4ED8' },
   REVIEWED: { label: 'Under review', icon: Eye, background: '#E0E7FF', color: '#3730A3' },
   SHORTLISTED: { label: 'Shortlisted', icon: Star, background: '#FEF3C7', color: '#92400E' },
+  INTERVIEWING: { label: 'Interviewing', icon: CalendarDays, background: '#EDE9FE', color: '#5B21B6' },
   REJECTED: { label: 'Not selected', icon: XCircle, background: '#F3F4F6', color: '#374151' },
   HIRED: { label: 'Offer extended', icon: CheckCircle2, background: '#D1FAE5', color: '#15803D' },
 };
@@ -92,7 +93,7 @@ export function MyApplications() {
   }, [router]);
 
   const list = applications ?? [];
-  const active = list.filter((a) => a.status === 'PENDING' || a.status === 'REVIEWED' || a.status === 'SHORTLISTED');
+  const active = list.filter((a) => a.status === 'PENDING' || a.status === 'REVIEWED' || a.status === 'SHORTLISTED' || a.status === 'INTERVIEWING');
   const past = list.filter((a) => a.status === 'REJECTED' || a.status === 'HIRED');
   const count = (s: ApiStatus) => list.filter((a) => a.status === s).length;
 

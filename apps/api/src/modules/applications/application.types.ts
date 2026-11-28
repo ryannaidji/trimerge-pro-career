@@ -1,11 +1,8 @@
 import { Document, Types } from 'mongoose';
 
-export type ApplicationStatus =
-  | 'PENDING'
-  | 'REVIEWED'
-  | 'SHORTLISTED'
-  | 'REJECTED'
-  | 'HIRED';
+import type { ApplicationInterest, ApplicationStatusValue } from './application.constants';
+
+export type ApplicationStatus = ApplicationStatusValue;
 
 export type AiMatchStatus =
   | 'NOT_STARTED'
@@ -23,6 +20,7 @@ export interface Application {
   jobId: Types.ObjectId;
   candidateId: Types.ObjectId;
   status: ApplicationStatus;
+  interest?: ApplicationInterest;
 
   isUsCitizen?: boolean;
 

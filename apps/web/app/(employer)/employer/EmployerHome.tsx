@@ -1,12 +1,11 @@
 "use client";
 
-// Employer home (Indeed "Employer home" pattern): welcome, key numbers, recent job activity
+// Employer home (Indeed "Employer home" pattern): welcome, recent job activity
 // and one card per section of the portal.
 // Author: Ryan Naidji
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, BriefcaseBusiness, CalendarDays, Clock, FolderOpen, UserSearch, Users } from "lucide-react";
-import EmployerOverview from "@/app/components/ui/EmployerOverview";
 import { authFetch } from "@/app/util/session";
 import { useUser } from "@/contexts/userContext/userContext";
 
@@ -58,8 +57,6 @@ export default function EmployerHome() {
           Welcome{firstName ? <>, <strong style={{ fontWeight: 800 }}>{firstName}</strong></> : null}
         </h1>
       </div>
-
-      <EmployerOverview />
 
       <section aria-labelledby="recent-jobs-heading">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", gap: "1rem" }}>

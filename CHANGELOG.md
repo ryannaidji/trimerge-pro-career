@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Employer Candidates page (portal phase 3, Indeed-style): job selector, hiring-stage tabs with counts, search, sort, private ✓ / ? / ✗ marks with a filter, candidate rows with role, experience, skills and activity, and a side panel with contact details, status, files and cover letter.
+- Find candidates: people who applied to the employer's other jobs and fit the selected job (rule-based, no AI), with fit score, matching skills and "Invite by email"; "Matches" link in the jobs table.
+- `INTERVIEWING` application stage (API, employer and candidate pages).
+- `GET /api/v1/applications/employer`, `GET /api/v1/applications/employer/find-candidates`, `PATCH /api/v1/applications/:id/interest`.
 - Employer jobs table (portal phase 2, Indeed-style): search by title, status pills, location, tag and sort filters, candidate counts (All / New) per job, Open / Closed status select, drafts with "Finish posting", `⋯` menu (Manage tags, Delete job), pagination; card layout on phones.
 - Private job tags: "Manage tags" dialog, Tags page (`/employer/jobs/tags`) with job counts, rename and delete; `GET /api/v1/jobs/employer/tags`, `PATCH` / `DELETE /api/v1/jobs/employer/tags/:name`. Tags are never returned to candidates or visitors.
 - `GET /api/v1/jobs/employer/my-jobs` filters (`status` list, `search`, `location`, `tag`, `sort`) and per-job candidate counts from one aggregation.
@@ -75,6 +79,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Swagger UI at `/api-docs` listed no endpoints in the Docker image: the OpenAPI scan looked for `./src/**/*.ts`, which does not exist in the compiled build; it now resolves `modules/**/*.{ts,js}` from the config file (51 paths documented).
 
 ### Security
+- `GET /dashboard/employer/job/:jobId/candidate-matches` no longer returns every candidate's email and resume text; it follows the talent-search rules (visible, active candidates; minimal data).
+- Employer marks on applications are `select: false` and never returned to candidates.
 - Removed logs of the MongoDB URI, access tokens, API responses, login responses and OTP codes (#17).
 - Error responses no longer include stack traces; malformed JSON returns 400, oversize bodies 413, disallowed origins 403 (#45).
 - CORS: `*` is rejected and production origins must be HTTPS; default allowlist reduced to the web origin (#23).
@@ -89,6 +95,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The web app falls back to the local API instead of the production API when `NEXT_PUBLIC_API_URL` is missing.
 
 ### Changed
+- The job-post wizard is now a page inside the employer portal (side menu and top bar stay visible): `/employer/jobs/new` to create, `/employer/jobs/<id>/edit` to edit a job or finish a draft; Exit or save returns to the jobs table.
+- Employer portal top bar, like Indeed: Help menu (Ask TriMerge, contact support, policies), Notifications bell with a badge and the latest applications awaiting review, account menu with a person icon and the email, and an "Ask TriMerge" button that opens the help assistant (its floating button is hidden in the portal). The "Post a job" button moved out of the top bar (Create new in the side menu and the Jobs page keep it).
+- Employer Home no longer shows the key-number tiles (Open jobs, Drafts, Applications…); they remain on the Analytics page.
+- Application status emails use readable stage names ("Interviewing", "Not selected") instead of codes.
+- The old per-job applicant manager (`candidate-overview`) is replaced by the Candidates page.
 - Employer Home and the Jobs page load candidate counts with the jobs instead of one request per job.
 - Employers now land on `/employer` after login; `/employer-dashboard` redirects to the matching `/employer` page (old `?tab=` and `?new=1` links keep working).
 - Browser tests updated for the new employer routes and the one-question-per-screen job-post wizard.

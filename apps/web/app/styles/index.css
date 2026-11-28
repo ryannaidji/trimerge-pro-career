@@ -570,7 +570,6 @@ select:focus-visible,
 
 /* Job creation wizard on phones (#31, found by the mobile browser tests) */
 @media (max-width: 640px) {
-  .jc-modal { width: 100vw; max-width: 100vw; }
   .jc-top, .jc-footer { padding: 0.75rem 1rem !important; }
   .jc-steps { padding: 0 0.5rem !important; overflow-x: auto; }
   .jc-step-label, .jc-step-hint { display: none; }
@@ -615,11 +614,20 @@ select:focus-visible,
 .emp-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .emp-topbar { position: sticky; top: 0; z-index: 110; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.55rem 1.5rem; background: #fff; border-bottom: 1px solid #e4e2e0; }
 .emp-logo { display: inline-flex; align-items: center; }
-.emp-topbar-actions { display: flex; align-items: center; gap: 0.75rem; }
-.emp-topbar-post { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.5rem 0.9rem; border-radius: 8px; background: var(--tp-primary); color: #fff; font-weight: 700; font-size: 0.88rem; text-decoration: none; }
-.emp-account-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem 0.3rem 0.3rem; border-radius: 999px; border: 1px solid #e4e2e0; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--tp-ink); }
-.emp-avatar { width: 28px; height: 28px; border-radius: 999px; background: linear-gradient(135deg, #07172e, #1d4ed8); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.75rem; }
+.emp-topbar-actions { display: flex; align-items: center; gap: 0.25rem; }
+/* Indeed-style top bar: icon + text buttons, divider, account with chevron, "Ask TriMerge" pill */
+.emp-topmenu { position: relative; }
+.emp-topbar-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.65rem; border-radius: 8px; border: none; background: transparent; cursor: pointer; font-size: 0.9rem; color: #2d2d2d; }
+.emp-topbar-btn:hover, .emp-topbar-btn[aria-expanded="true"] { background: #f1f5f9; }
+.emp-topbar-icon { position: relative; display: inline-grid; place-items: center; }
+.emp-badge { position: absolute; top: -7px; right: -9px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #b91c1c; color: #fff; font-size: 0.65rem; font-weight: 800; line-height: 17px; text-align: center; }
+.emp-topbar-divider { width: 1px; height: 1.6rem; background: #d4d2d0; margin: 0 0.35rem; }
 .emp-account-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-ask-btn { display: inline-flex; align-items: center; gap: 0.45rem; margin-left: 0.5rem; padding: 0.5rem 0.95rem; border-radius: 999px; border: 1px solid #c7d2fe; background: #eef2ff; color: #1e3a8a; font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+.emp-ask-btn:hover { background: #e0e7ff; }
+.emp-menu-heading { padding: 0.5rem 0.6rem 0.4rem; font-size: 0.78rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.04em; }
+.emp-account-menu .emp-notif { display: grid; gap: 0.1rem; }
+#employer-notifications-menu { min-width: 300px; }
 .emp-account-menu { position: absolute; right: 0; top: calc(100% + 8px); list-style: none; margin: 0; padding: 0.4rem; min-width: 210px; background: #fff; border: 1px solid #e4e2e0; border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); z-index: 200; }
 .emp-account-menu a, .emp-account-menu button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.55rem 0.6rem; border-radius: 8px; color: var(--tp-ink); text-decoration: none; background: transparent; border: none; font-size: 0.92rem; cursor: pointer; text-align: left; }
 .emp-account-menu a:hover, .emp-account-menu button:hover { background: #f3f2f1; }
@@ -692,6 +700,56 @@ a.emp-job-title { text-decoration: underline; }
 .emp-dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.25rem; }
 .emp-danger-btn { padding: 0.6rem 1rem; border-radius: 10px; border: none; background: #b91c1c; color: #fff; font-weight: 700; cursor: pointer; }
 
+/* Job-post wizard inside the employer portal (JobPostWizard.tsx) */
+.jc-page { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; max-width: 1100px; margin: 0 auto; }
+.jc-page .jc-top { border-radius: 14px 14px 0 0; }
+
+/* Employer candidates (phase 3) */
+.emp-field-label { display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem; }
+.emp-job-picker select { min-width: 18rem; }
+.emp-stage-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid #e2e8f0; margin-bottom: 1rem; }
+.emp-stage-tabs button { background: none; border: none; border-bottom: 3px solid transparent; padding: 0.6rem 0.8rem; font-size: 0.9rem; color: #334155; cursor: pointer; font-weight: 600; }
+.emp-stage-tabs button[aria-pressed="true"] { border-bottom-color: #1e3a8a; color: #0f172a; font-weight: 800; }
+.emp-stage-count { color: #475569; font-weight: 600; margin-left: 0.15rem; }
+.emp-cand-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.emp-cand-row { display: grid; grid-template-columns: minmax(12rem, 1.1fr) minmax(12rem, 1.4fr) minmax(9rem, 0.8fr) auto; gap: 1rem; align-items: start; padding: 1rem 1.1rem; }
+.emp-cand-row svg { display: inline-block; vertical-align: -2px; }
+.emp-cand-main, .emp-cand-exp { display: grid; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
+.emp-cand-name { background: none; border: none; padding: 0; text-align: left; font-weight: 800; font-size: 0.98rem; color: #1e3a8a; text-decoration: underline; cursor: pointer; }
+.emp-cand-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
+.emp-view-btn { padding: 0.45rem 0.85rem !important; font-size: 0.85rem; text-decoration: none; }
+.emp-stage-badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: #f1f5f9; color: #334155; }
+.emp-stage-pending { background: #dbeafe; color: #1e40af; }
+.emp-stage-reviewed { background: #e0e7ff; color: #3730a3; }
+.emp-stage-shortlisted { background: #fef3c7; color: #92400e; }
+.emp-stage-interviewing { background: #ede9fe; color: #5b21b6; }
+.emp-stage-rejected { background: #f1f5f9; color: #334155; }
+.emp-stage-hired { background: #d1fae5; color: #065f46; }
+.emp-fit { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 0.85rem; }
+.emp-interest { display: inline-flex; border: 1px solid #94a3b8; border-radius: 10px; overflow: hidden; }
+.emp-interest button { width: 36px; height: 34px; display: grid; place-items: center; border: none; background: #fff; color: #334155; cursor: pointer; }
+.emp-interest button + button { border-left: 1px solid #94a3b8; }
+.emp-interest button:hover { background: #f1f5f9; }
+.emp-interest .emp-interest-yes[aria-pressed="true"] { background: #15803d; color: #fff; }
+.emp-interest .emp-interest-maybe[aria-pressed="true"] { background: #334155; color: #fff; }
+.emp-interest .emp-interest-no[aria-pressed="true"] { background: #b91c1c; color: #fff; }
+.emp-drawer-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.45); z-index: 2000; display: flex; justify-content: flex-end; }
+.emp-drawer { width: min(36rem, 100%); height: 100%; overflow-y: auto; background: #fff; padding: 1.5rem; display: grid; gap: 1rem; align-content: start; box-shadow: -20px 0 60px rgba(2,6,23,0.25); }
+.emp-drawer-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.emp-drawer-head h2 { margin: 0; font-size: 1.4rem; }
+.emp-drawer-contact { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.9rem; }
+.emp-drawer-contact a { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--tp-primary); }
+.emp-drawer-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; padding: 0.9rem; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; }
+.emp-drawer-controls label { flex: 1 1 12rem; }
+.emp-drawer-section { border-top: 1px solid #e2e8f0; padding-top: 0.85rem; }
+.emp-drawer-section h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.emp-drawer-section p { margin: 0 0 0.35rem; color: #334155; line-height: 1.6; }
+
+@media (max-width: 1023px) {
+  .emp-cand-row { grid-template-columns: 1fr 1fr; }
+  .emp-cand-actions { justify-content: flex-start; }
+}
+
 @media (max-width: 767px) {
   .emp-shell { flex-direction: column; }
   .emp-rail { position: sticky; top: 0; width: 100% !important; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 0.35rem 0.5rem; }
@@ -700,9 +758,16 @@ a.emp-job-title { text-decoration: underline; }
   .emp-rail-list { display: flex; }
   .emp-rail-label { display: none; }
   .emp-topbar { position: static; padding: 0.5rem 1rem; }
-  .emp-account-email, .emp-topbar-post { display: none; }
+  .emp-account-email, .emp-topbar-text, .emp-ask-label { display: none; }
+  .emp-topbar-divider { display: none; }
+  .emp-ask-btn { padding: 0.5rem 0.6rem; margin-left: 0.25rem; }
+  .emp-topbar-btn { padding: 0.45rem; }
   .emp-content { padding: 1rem; }
   .emp-job-row { flex-wrap: wrap; }
+  .emp-cand-row { grid-template-columns: 1fr; }
+  .emp-job-picker, .emp-job-picker select { width: 100%; min-width: 0; }
+  .emp-stage-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .emp-stage-tabs button { white-space: nowrap; }
   .emp-search { max-width: none; }
   .emp-filter-field, .emp-filter-field input, .emp-filter-field select { flex: 1 1 8rem; width: 100%; }
   /* Cells become blocks on phones; explicit ARIA roles in the markup keep the table semantics */
