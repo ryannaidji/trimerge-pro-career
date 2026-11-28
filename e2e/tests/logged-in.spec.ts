@@ -442,10 +442,11 @@ test('visitor: load more reaches every job (#92)', async ({ page }) => {
   const total = (await api('/api/v1/public/jobs?page=1&limit=1')).data.pagination.total as number;
   test.skip(total <= 50, 'needs more than 50 open jobs');
   await page.goto('/browse-jobs');
-  await expect(page.getByText(`${total} jobs found`)).toBeVisible({ timeout: 20_000 });
+  // Other tests may post jobs meanwhile, so only check that a count is shown
+  await expect(page.getByText(/\d+ jobs found/)).toBeVisible({ timeout: 20_000 });
   // Pages hold 50 jobs: keep loading until the button disappears (local databases grow with test runs)
   const more = page.getByRole('button', { name: 'Load more jobs' });
-  for (let i = 0; i < Math.ceil(total / 50) && await more.count(); i++) {
+  for (let i = 0; i < Math.ceil(total / 50) + 5 && await more.count(); i++) {
     await more.click();
     await expect(page.getByRole('button', { name: 'Loading…' })).toHaveCount(0, { timeout: 20_000 });
   }
@@ -587,11 +588,14 @@ test('employer: review an applicant and shortlist them (#47, #48)', async ({ pag
   await page.goto('/employer');
   await page.getByRole('link', { name: 'Candidates' }).first().click();
   await page.getByLabel('Job', { exact: true }).selectOption({ label: `${jobTitle} (Orlando, FL)` });
-  await page.getByRole('button', { name: candidate.name, exact: true }).click();
-  const drawer = page.getByRole('dialog');
-  await expect(drawer.getByRole('heading', { level: 2, name: candidate.name })).toBeVisible({ timeout: 20_000 });
-  await expect(drawer.getByText('Interested in this role.')).toBeVisible();
-  await drawer.getByLabel('Application status').selectOption('SHORTLISTED');
+  // The candidate opens on their own page (Indeed-style)
+  await page.getByRole('link', { name: candidate.name, exact: true }).click();
+  await expect(page).toHaveURL(/\/employer\/candidates\/[a-f0-9]{24}$/, { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: candidate.name })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('1 of 1')).toBeVisible();
+  await page.getByRole('tab', { name: 'Application' }).click();
+  await expect(page.getByText('Interested in this role.')).toBeVisible();
+  await page.getByLabel('Application status').selectOption('SHORTLISTED');
   await expect(page.getByText(/is now "Shortlisted"/)).toBeVisible();
   await expectAccessible(page);
 });
@@ -602,19 +606,19 @@ test('employer: hiring stages, private marks and find candidates (portal phase 3
   // Stage tabs show counts; the candidate is found by search
   await expect(page.getByRole('group', { name: 'Hiring stage' }).getByRole('button', { name: /^All \d+$/ })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Search candidates').fill(candidate.name);
-  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('link', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
   // Private mark: ✓ toggles on, and the "Shortlist (✓)" filter keeps the candidate
   const yes = page.getByRole('button', { name: `Shortlist: ${candidate.name}` }).first();
   if ((await yes.getAttribute('aria-pressed')) !== 'true') await yes.click();
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('Filter by your mark').selectOption('YES');
-  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('link', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
   await expectAccessible(page);
   // Find candidates for another job that needs Excel: the candidate applied elsewhere and fits
   await page.goto('/employer/candidates?tab=find');
   await page.getByLabel('Job', { exact: true }).selectOption({ label: `${closeJob} (Miami, Florida, United States)` });
   await expect(page.getByRole('heading', { name: `Matched candidates for ${closeJob}` })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('link', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
   await expectAccessible(page);
   // The candidate never sees the employer's mark
   const mine = await api('/api/v1/applications/my-applications', { token: sessions.candidate.accessToken });

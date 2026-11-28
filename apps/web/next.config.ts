@@ -12,7 +12,8 @@ const csp = [
   `img-src 'self' data: blob: ${apiUrl} https://res.cloudinary.com`,
   "font-src 'self' data:",
   `connect-src 'self' ${apiUrl}${isDev ? " ws: wss:" : ""}`,
-  `frame-src 'self' ${apiUrl} https://res.cloudinary.com`,
+  // blob: shows a private resume (fetched with the recruiter's token) inside the candidate page
+  `frame-src 'self' blob: ${apiUrl} https://res.cloudinary.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

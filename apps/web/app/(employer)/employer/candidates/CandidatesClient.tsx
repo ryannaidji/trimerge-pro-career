@@ -2,66 +2,33 @@
 
 // Employer portal "Candidates" (phase 3, inspired by Indeed "Manage candidates" / "Find candidates").
 // - Manage candidates: every application across the employer's jobs (or one job), hiring-stage tabs
-//   with counts, search, private interest marks (✓ / ? / ✗), detail panel with the status control.
+//   with counts, search and private interest marks (✓ / ? / ✗).
 // - Find candidates: people who applied to the employer's other jobs and fit the selected job
 //   (rule-based, no AI).
+// A candidate opens on their own page (/employer/candidates/<applicationId>), like Indeed.
 // Data: GET /api/v1/applications/employer, GET /api/v1/applications/employer/find-candidates,
-//       PATCH /api/v1/applications/:id/interest, PATCH /api/v1/applications/:id/status.
+//       PATCH /api/v1/applications/:id/interest.
 // Author: Ryan Naidji
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Check, HelpCircle, Mail, MapPin, Phone, X } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { authFetch } from "@/app/util/session";
-import { openProtectedFile } from "@/app/util/files";
 import { EmployerPageHeader } from "../EmployerShell";
-
-export type Stage = "PENDING" | "REVIEWED" | "SHORTLISTED" | "INTERVIEWING" | "REJECTED" | "HIRED";
-type Interest = "YES" | "MAYBE" | "NO";
-
-export const STAGES: { value: Stage; label: string }[] = [
-  { value: "PENDING", label: "New" },
-  { value: "REVIEWED", label: "Reviewed" },
-  { value: "SHORTLISTED", label: "Shortlisted" },
-  { value: "INTERVIEWING", label: "Interviewing" },
-  { value: "REJECTED", label: "Not selected" },
-  { value: "HIRED", label: "Hired" },
-];
-const stageLabel = (s: string) => STAGES.find((x) => x.value === s)?.label ?? s;
-
-const INTERESTS: { value: Interest; label: string; icon: typeof Check }[] = [
-  { value: "YES", label: "Shortlist", icon: Check },
-  { value: "MAYBE", label: "Maybe", icon: HelpCircle },
-  { value: "NO", label: "Not interested", icon: X },
-];
-
-type Item = {
-  id: string;
-  status: Stage;
-  interest: Interest | null;
-  createdAt: string;
-  coverLetter?: string;
-  resumeFileUrl?: string;
-  coverLetterFileUrl?: string;
-  isUsCitizen?: boolean;
-  job: { id: string; title: string; location: string } | null;
-  candidate: {
-    id: string | null; name: string; email?: string; title: string; location: string; yearsOfExperience: string;
-    skills: string[]; summary: string; phoneNumber?: string; linkedinUrl?: string; portfolioUrl?: string;
-  };
-  match?: { score: number; matchedSkills: string[]; appliedTo: string[] };
-};
+import {
+  InterestButtons, Item, STAGES, Stage, daysSince, fmtDate, rememberList, saveMark, stageLabel,
+} from "./candidateShared";
 
 type JobOption = { id: string; title: string; location?: string };
 const PAGE_SIZE = 20;
-
-const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 function activity(item: Item) {
   if (item.status !== "PENDING") return stageLabel(item.status);
   const d = daysSince(item.createdAt);
   return d === 0 ? "New application" : `Awaiting review · for ${d} day${d === 1 ? "" : "s"}`;
 }
+
+const currentUrl = () => (typeof window === "undefined" ? "/employer/candidates" : `${window.location.pathname}${window.location.search}`);
 
 export default function CandidatesClient() {
   const pathname = usePathname();
@@ -81,7 +48,6 @@ export default function CandidatesClient() {
   }
 
   const [jobs, setJobs] = useState<JobOption[]>([]);
-  const [selected, setSelected] = useState<Item | null>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   // Job selector options: the employer's jobs (title order)
@@ -131,7 +97,7 @@ export default function CandidatesClient() {
       </div>
 
       {tab === "manage" ? (
-        <ManageCandidates jobId={jobId} onNotice={setNotice} selected={selected} setSelected={setSelected} />
+        <ManageCandidates jobId={jobId} onNotice={setNotice} />
       ) : (
         <FindCandidates jobId={jobId} jobTitle={jobs.find((j) => j.id === jobId)?.title} />
       )}
@@ -143,11 +109,9 @@ export default function CandidatesClient() {
 // Manage candidates
 // ---------------------------------------------------------------------------------------------
 
-function ManageCandidates({ jobId, onNotice, selected, setSelected }: {
+function ManageCandidates({ jobId, onNotice }: {
   jobId: string;
   onNotice: (n: { kind: "ok" | "error"; text: string } | null) => void;
-  selected: Item | null;
-  setSelected: (i: Item | null) => void;
 }) {
   const [stage, setStage] = useState<"" | Stage>("");
   const [search, setSearch] = useState("");
@@ -188,40 +152,17 @@ function ManageCandidates({ jobId, onNotice, selected, setSelected }: {
   // Loading data when filters change is the purpose of this effect
   useEffect(() => { void load(); }, [load]);
 
-  const replaceItem = (next: Item) => {
-    setItems((list) => (list ?? []).map((i) => (i.id === next.id ? next : i)));
-    if (selected?.id === next.id) setSelected(next);
-  };
-
-  const mark = async (item: Item, value: Interest) => {
-    const next = item.interest === value ? null : value; // clicking the active mark clears it
-    replaceItem({ ...item, interest: next });
-    const res = await authFetch(`/api/v1/applications/${item.id}/interest`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ interest: next }),
-    }).catch(() => null);
-    if (!res || !res.ok) {
-      replaceItem(item);
+  const mark = async (item: Item, value: "YES" | "MAYBE" | "NO") => {
+    const next = await saveMark(item, value);
+    if (next === undefined) {
       onNotice({ kind: "error", text: "Could not save your mark. Try again." });
-    }
-  };
-
-  const changeStatus = async (item: Item, status: Stage) => {
-    if (status === item.status) return;
-    if ((status === "REJECTED" || status === "HIRED") &&
-      !window.confirm(`Mark ${item.candidate.name} as "${stageLabel(status)}"? The candidate will be notified by email.`)) return;
-    onNotice(null);
-    const res = await authFetch(`/api/v1/applications/${item.id}/status`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
-    }).catch(() => null);
-    const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res || !res.ok) {
-      onNotice({ kind: "error", text: data?.message || "Could not update the status" });
       return;
     }
-    replaceItem({ ...item, status });
-    onNotice({ kind: "ok", text: `${item.candidate.name} is now "${stageLabel(status)}". The candidate has been notified.` });
-    void load(); // refresh stage counts
+    setItems((list) => (list ?? []).map((i) => (i.id === item.id ? { ...i, interest: next } : i)));
   };
+
+  // Remember this page of results for "2 of 20" / previous / next on the candidate page
+  const open = () => rememberList({ ids: (items ?? []).map((i) => i.id), backHref: currentUrl(), label: "Back to candidates" });
 
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
@@ -269,7 +210,7 @@ function ManageCandidates({ jobId, onNotice, selected, setSelected }: {
       ) : (
         <ul className="emp-cand-list">
           {(items ?? []).map((item) => (
-            <CandidateRow key={item.id} item={item} showJob={!jobId} onOpen={() => setSelected(item)} onMark={(v) => mark(item, v)} />
+            <CandidateRow key={item.id} item={item} showJob={!jobId} onOpen={open} onMark={(v) => mark(item, v)} />
           ))}
         </ul>
       )}
@@ -281,38 +222,17 @@ function ManageCandidates({ jobId, onNotice, selected, setSelected }: {
           <button type="button" onClick={() => setPage((p) => p + 1)} disabled={to >= total}>Next →</button>
         </nav>
       )}
-
-      {selected && (
-        <CandidateDrawer
-          item={selected}
-          onClose={() => setSelected(null)}
-          onStatus={(s) => changeStatus(selected, s)}
-          onMark={(v) => mark(selected, v)}
-          onError={(text) => onNotice({ kind: "error", text })}
-        />
-      )}
     </>
   );
 }
 
-function InterestButtons({ item, onMark }: { item: Item; onMark: (v: Interest) => void }) {
-  return (
-    <div role="group" aria-label={`Your mark for ${item.candidate.name}`} className="emp-interest">
-      {INTERESTS.map(({ value, label, icon: Icon }) => (
-        <button key={value} type="button" aria-pressed={item.interest === value} aria-label={`${label}: ${item.candidate.name}`} title={label} onClick={() => onMark(value)} className={`emp-interest-${value.toLowerCase()}`}>
-          <Icon size={16} aria-hidden />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function CandidateRow({ item, showJob, onOpen, onMark }: { item: Item; showJob: boolean; onOpen: () => void; onMark: (v: Interest) => void }) {
+function CandidateRow({ item, showJob, onOpen, onMark }: { item: Item; showJob: boolean; onOpen: () => void; onMark: (v: "YES" | "MAYBE" | "NO") => void }) {
   const c = item.candidate;
+  const href = `/employer/candidates/${item.id}`;
   return (
     <li className="emp-card emp-cand-row">
       <div className="emp-cand-main">
-        <button type="button" className="emp-cand-name" onClick={onOpen}>{c.name}</button>
+        <Link href={href} className="emp-cand-name" onClick={onOpen}>{c.name}</Link>
         {c.location && <div className="emp-muted"><MapPin size={12} aria-hidden /> {c.location}</div>}
         <div className="emp-muted">Applied {fmtDate(item.createdAt)}</div>
         {showJob && item.job && <div className="emp-muted">For <strong>{item.job.title}</strong></div>}
@@ -332,105 +252,9 @@ function CandidateRow({ item, showJob, onOpen, onMark }: { item: Item; showJob: 
       </div>
       <div className="emp-cand-actions">
         <InterestButtons item={item} onMark={onMark} />
-        <button type="button" className="tp-btn-secondary emp-view-btn" onClick={onOpen} aria-label={`View ${c.name}`}>View</button>
+        <Link href={href} className="tp-btn-secondary emp-view-btn" onClick={onOpen} aria-label={`View ${c.name}`}>View</Link>
       </div>
     </li>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// Detail panel (side drawer)
-// ---------------------------------------------------------------------------------------------
-
-function CandidateDrawer({ item, onClose, onStatus, onMark, onError, readOnly = false }: {
-  item: Item;
-  onClose: () => void;
-  onStatus?: (s: Stage) => void;
-  onMark?: (v: Interest) => void;
-  onError: (text: string) => void;
-  readOnly?: boolean;
-}) {
-  const c = item.candidate;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const open = async (url: string) => { if (!(await openProtectedFile(url))) onError("This document could not be opened."); };
-
-  return (
-    <div className="emp-drawer-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <aside role="dialog" aria-modal="true" aria-labelledby="cand-drawer-title" className="emp-drawer">
-        <div className="emp-drawer-head">
-          <div>
-            <h2 id="cand-drawer-title">{c.name}</h2>
-            <p className="emp-muted" style={{ margin: "0.2rem 0 0" }}>
-              {[c.title, c.location, c.yearsOfExperience && `${c.yearsOfExperience} years of experience`].filter(Boolean).join(" · ") || "Profile not completed"}
-            </p>
-            {item.job && <p className="emp-muted" style={{ margin: "0.2rem 0 0" }}>Applied to <strong>{item.job.title}</strong> on {fmtDate(item.createdAt)}</p>}
-          </div>
-          <button type="button" className="emp-icon-btn" onClick={onClose} aria-label="Close candidate details" autoFocus><X size={16} aria-hidden /></button>
-        </div>
-
-        <div className="emp-drawer-contact">
-          {c.email && <a href={`mailto:${c.email}`}><Mail size={14} aria-hidden /> {c.email}</a>}
-          {c.phoneNumber && <a href={`tel:${c.phoneNumber}`}><Phone size={14} aria-hidden /> {c.phoneNumber}</a>}
-          {c.linkedinUrl && <a href={c.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
-          {c.portfolioUrl && <a href={c.portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio</a>}
-        </div>
-
-        {!readOnly && onStatus && onMark && (
-          <div className="emp-drawer-controls">
-            <label>
-              <span className="emp-field-label">Application status</span>
-              <select value={item.status} onChange={(e) => onStatus(e.target.value as Stage)} className="emp-input">
-                {STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </label>
-            <div>
-              <span className="emp-field-label" aria-hidden="true">Your mark (private)</span>
-              <InterestButtons item={item} onMark={onMark} />
-            </div>
-          </div>
-        )}
-
-        {item.match && (
-          <section className="emp-drawer-section">
-            <h3>Why this candidate</h3>
-            <p>Fit score <strong>{item.match.score}/100</strong> (skills, title and experience overlap; no AI).</p>
-            {item.match.matchedSkills.length > 0 && <p>Matching skills: {item.match.matchedSkills.join(", ")}</p>}
-            <p>Applied to: {item.match.appliedTo.join(", ")}</p>
-          </section>
-        )}
-
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          {item.resumeFileUrl ? <button type="button" className="tp-btn-secondary" onClick={() => void open(item.resumeFileUrl!)}>Open resume</button> : <span className="emp-muted">No resume uploaded</span>}
-          {item.coverLetterFileUrl && <button type="button" className="tp-btn-secondary" onClick={() => void open(item.coverLetterFileUrl!)}>Open cover letter file</button>}
-        </div>
-
-        {typeof item.isUsCitizen === "boolean" && (
-          <p className="emp-muted">U.S. citizen: <strong>{item.isUsCitizen ? "Yes" : "No"}</strong></p>
-        )}
-
-        {c.skills.length > 0 && (
-          <section className="emp-drawer-section">
-            <h3>Skills</h3>
-            <ul className="emp-tag-list">{c.skills.map((s) => <li key={s}>{s}</li>)}</ul>
-          </section>
-        )}
-        {c.summary && (
-          <section className="emp-drawer-section">
-            <h3>Summary</h3>
-            <p>{c.summary}</p>
-          </section>
-        )}
-        <section className="emp-drawer-section">
-          <h3>Cover letter</h3>
-          <p style={{ whiteSpace: "pre-wrap" }}>{item.coverLetter || "No cover letter."}</p>
-        </section>
-      </aside>
-    </div>
   );
 }
 
@@ -441,7 +265,6 @@ function CandidateDrawer({ item, onClose, onStatus, onMark, onError, readOnly = 
 function FindCandidates({ jobId, jobTitle }: { jobId: string; jobTitle?: string }) {
   const [matches, setMatches] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<Item | null>(null);
 
   useEffect(() => {
     if (!jobId) return;
@@ -465,6 +288,8 @@ function FindCandidates({ jobId, jobTitle }: { jobId: string; jobTitle?: string 
     );
   }
 
+  const open = () => rememberList({ ids: (matches ?? []).map((m) => m.id), backHref: currentUrl(), label: "Back to matched candidates" });
+
   return (
     <>
       <div className="emp-card" style={{ padding: "1rem 1.25rem", marginBottom: "1rem" }}>
@@ -487,7 +312,7 @@ function FindCandidates({ jobId, jobTitle }: { jobId: string; jobTitle?: string 
           {matches.map((m) => (
             <li key={m.id} className="emp-card emp-cand-row">
               <div className="emp-cand-main">
-                <button type="button" className="emp-cand-name" onClick={() => setOpen(m)}>{m.candidate.name}</button>
+                <Link href={`/employer/candidates/${m.id}`} className="emp-cand-name" onClick={open}>{m.candidate.name}</Link>
                 {m.candidate.location && <div className="emp-muted"><MapPin size={12} aria-hidden /> {m.candidate.location}</div>}
                 <div className="emp-muted">Applied to {m.match?.appliedTo.join(", ")}</div>
               </div>
@@ -502,7 +327,7 @@ function FindCandidates({ jobId, jobTitle }: { jobId: string; jobTitle?: string 
                 <span className="emp-fit">Fit {m.match?.score}/100</span>
               </div>
               <div className="emp-cand-actions">
-                <button type="button" className="tp-btn-secondary emp-view-btn" onClick={() => setOpen(m)} aria-label={`View ${m.candidate.name}`}>View</button>
+                <Link href={`/employer/candidates/${m.id}`} className="tp-btn-secondary emp-view-btn" onClick={open} aria-label={`View ${m.candidate.name}`}>View</Link>
                 {m.candidate.email && (
                   <a className="tp-btn-primary emp-view-btn" href={`mailto:${m.candidate.email}?subject=${encodeURIComponent(`Invitation to apply: ${jobTitle ?? "a new role"}`)}`}>Invite by email</a>
                 )}
@@ -511,7 +336,6 @@ function FindCandidates({ jobId, jobTitle }: { jobId: string; jobTitle?: string 
           ))}
         </ul>
       )}
-      {open && <CandidateDrawer item={open} readOnly onClose={() => setOpen(null)} onError={setError} />}
     </>
   );
 }

@@ -159,3 +159,11 @@ export const updateApplicationInterest = async (req: Request, res: Response, nex
     next(error);
   }
 };
+
+export const getEmployerApplication = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.status(200).json(await employerPipelineService.getForEmployer(req.user!.userId, req.params.id));
+  } catch (error) {
+    next(error);
+  }
+};

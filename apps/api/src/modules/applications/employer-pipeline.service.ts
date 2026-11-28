@@ -129,6 +129,22 @@ export const employerPipelineService = {
     };
   },
 
+  // One application for the candidate page (only for the employer's own jobs)
+  async getForEmployer(employerId: string, applicationId: string) {
+    if (!Types.ObjectId.isValid(applicationId)) throw new AppError('Application not found', 404);
+    const jobs = await employerJobs(employerId);
+    const jobsById = new Map(jobs.map((j) => [String(j._id), j]));
+    const [item] = await loadItems({ _id: new Types.ObjectId(applicationId), jobId: { $in: jobs.map((j) => j._id) } }, jobsById);
+    if (!item) throw new AppError('Application not found', 404);
+    // The candidate's other applications to this employer (shown on the candidate page)
+    const others = item.candidate.id
+      ? (await loadItems({ candidateId: new Types.ObjectId(item.candidate.id), jobId: { $in: jobs.map((j) => j._id) } }, jobsById))
+          .filter((o) => o.id !== item.id)
+          .map((o) => ({ id: o.id, status: o.status, createdAt: o.createdAt, job: o.job }))
+      : [];
+    return { application: publicItem(item), otherApplications: others };
+  },
+
   async setInterest(employerId: string, applicationId: string, interest: ApplicationInterest | null) {
     if (!Types.ObjectId.isValid(applicationId)) throw new AppError('Application not found', 404);
     const application = await ApplicationModel.findById(applicationId).select('+interest jobId');

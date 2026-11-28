@@ -196,7 +196,7 @@ function NotificationsMenu({ pathname }: { pathname: string }) {
       <li className="emp-menu-heading" id={headingId}>{count ? `${count} application${count === 1 ? "" : "s"} awaiting review` : "No new applications"}</li>
       {(items ?? []).map((a) => (
         <li key={a.id}>
-          <Link href={`/employer/candidates${a.job ? `?jobId=${encodeURIComponent(a.job.id)}` : ""}`} className="emp-notif">
+          <Link href={`/employer/candidates/${a.id}`} className="emp-notif">
             <span><strong>{a.candidate.name}</strong> applied to {a.job?.title ?? "a job"}</span>
             <span className="emp-muted">{new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
           </Link>
