@@ -745,7 +745,7 @@ function BrowseJobs() {
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#0f172a' }}>Select a job to view details</div>
                 <div style={{ fontSize: '0.95rem', lineHeight: 1.65, color: '#64748b' }}>Open a listing to see the full description, skills, and available actions.</div>
                 {state.user?.accountType === 'EMPLOYER' && (
-                  <button onClick={() => window.location.assign('/employer-dashboard?tab=jobs&new=1')} className="tp-btn-primary" style={{ marginTop: '1.25rem' }}>
+                  <button onClick={() => window.location.assign('/employer/jobs/new')} className="tp-btn-primary" style={{ marginTop: '1.25rem' }}>
                     Create Job Posting
                   </button>
                 )}

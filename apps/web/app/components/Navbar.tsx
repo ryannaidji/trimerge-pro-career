@@ -104,6 +104,9 @@ function Navbar() {
     </div>
   ) : null
 
+  // The employer portal has its own top bar and navigation (EmployerShell)
+  if (pathname === '/employer' || pathname?.startsWith('/employer/')) return null
+
   // Browse jobs page: logo + account menu only; employers and visitors keep their usual navbar
   if (pathname === '/browse-jobs' && hasAccountMenu) {
     return (
@@ -136,8 +139,8 @@ function Navbar() {
             </Link>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <Link href="/employer-dashboard" className="tp-nav-link nav-emp-dash" style={{ fontSize: '0.875rem' }}>Dashboard</Link>
-              <Link href="/talent-search" className="tp-nav-link" style={{ fontSize: '0.875rem' }}>Find talent</Link>
+              <Link href="/employer" className="tp-nav-link nav-emp-dash" style={{ fontSize: '0.875rem' }}>Dashboard</Link>
+              <Link href="/employer/talent-search" className="tp-nav-link" style={{ fontSize: '0.875rem' }}>Find talent</Link>
               <Link href="/settings" className="tp-nav-link nav-emp-dash" style={{ fontSize: '0.875rem' }}>Settings</Link>
               {/* <Link href="/help" className="tp-nav-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.875rem', color: '#475569' }}>
                 <HelpCircle size={15} />

@@ -75,9 +75,9 @@ Success response:
 | Page | Allowed | Otherwise |
 |---|---|---|
 | `/applications`, `/recommended-jobs`, `/saved-jobs`, `/profile`, `/personal-information/*` | Candidates | Visitors to `/login`; other accounts to their home page |
-| `/employer-dashboard`, `/recruiter-information/*` | Employers | Same |
+| `/employer/*`, `/recruiter-information/*` | Employers | Same (`/employer-dashboard` redirects into `/employer`) |
 | `/talent-search` | Employers, admins | Same |
 | `/settings` | Any signed-in account | Visitors to `/login` |
 | `/login`, `/join-now` | Visitors | Signed-in accounts to their home page |
 
-Home pages: candidates `/browse-jobs`, employers `/employer-dashboard`, admins `/admin`. The `/session-expired` page is only for sessions that really expired.
+Home pages: candidates `/browse-jobs`, employers `/employer`, admins `/admin`. The `/session-expired` page is only for sessions that really expired.

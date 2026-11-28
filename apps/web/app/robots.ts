@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         "/api/",
         "/.netlify/",
         "/employer-dashboard",
+        "/employer",
         "/candidate-overview",
         "/talent-search",
         "/applications",

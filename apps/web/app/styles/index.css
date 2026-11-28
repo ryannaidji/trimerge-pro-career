@@ -596,3 +596,58 @@ select:focus-visible,
 @media (max-width: 899px) {
   .am-layout { grid-template-columns: 1fr !important; }
 }
+
+/* Employer portal shell (docs/employer-portal-redesign.md): dark icon rail, top bar, page header */
+.emp-shell { display: flex; min-height: 100vh; background: #f8fafc; }
+.emp-rail { position: sticky; top: 0; height: 100vh; flex-shrink: 0; width: 56px; background: #2d2d2d; color: #fff; display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; padding: 0.5rem 0.4rem; z-index: 120; transition: width 0.18s ease; overflow: hidden; }
+.emp-rail--open { width: 220px; }
+.emp-rail-toggle { background: transparent; border: none; color: #fff; padding: 0.55rem; border-radius: 8px; cursor: pointer; display: flex; align-items: center; width: 40px; justify-content: center; }
+.emp-rail-toggle:hover, .emp-rail-link:hover { background: rgba(255,255,255,0.12); }
+.emp-rail-create { display: flex; align-items: center; gap: 0.75rem; background: #fff; color: #2d2d2d; border-radius: 8px; padding: 0.55rem 0.6rem; margin: 0.25rem 0 0.5rem; text-decoration: none; font-weight: 700; white-space: nowrap; }
+.emp-rail-create.is-active { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.emp-rail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.emp-rail-link { display: flex; align-items: center; gap: 0.75rem; color: #fff; text-decoration: none; padding: 0.55rem 0.6rem; border-radius: 8px; white-space: nowrap; font-size: 0.92rem; }
+.emp-rail-link.is-active { background: #595959; font-weight: 700; }
+.emp-rail-label { opacity: 0; transition: opacity 0.12s ease; }
+.emp-rail--open .emp-rail-label { opacity: 1; }
+.emp-rail svg { flex-shrink: 0; }
+.emp-rail :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.emp-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.emp-topbar { position: sticky; top: 0; z-index: 110; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.55rem 1.5rem; background: #fff; border-bottom: 1px solid #e4e2e0; }
+.emp-logo { display: inline-flex; align-items: center; }
+.emp-topbar-actions { display: flex; align-items: center; gap: 0.75rem; }
+.emp-topbar-post { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.5rem 0.9rem; border-radius: 8px; background: var(--tp-primary); color: #fff; font-weight: 700; font-size: 0.88rem; text-decoration: none; }
+.emp-account-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem 0.3rem 0.3rem; border-radius: 999px; border: 1px solid #e4e2e0; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--tp-ink); }
+.emp-avatar { width: 28px; height: 28px; border-radius: 999px; background: linear-gradient(135deg, #07172e, #1d4ed8); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.75rem; }
+.emp-account-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emp-account-menu { position: absolute; right: 0; top: calc(100% + 8px); list-style: none; margin: 0; padding: 0.4rem; min-width: 210px; background: #fff; border: 1px solid #e4e2e0; border-radius: 12px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); z-index: 200; }
+.emp-account-menu a, .emp-account-menu button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.55rem 0.6rem; border-radius: 8px; color: var(--tp-ink); text-decoration: none; background: transparent; border: none; font-size: 0.92rem; cursor: pointer; text-align: left; }
+.emp-account-menu a:hover, .emp-account-menu button:hover { background: #f3f2f1; }
+.emp-account-menu .emp-logout { color: #b91c1c; }
+.emp-content { flex: 1; padding: 1.25rem 2rem 2.5rem; }
+.emp-page-header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.emp-page-header h1 { margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--tp-ink); padding-right: 1rem; }
+.emp-page-header h1:has(+ .emp-subtabs) { border-right: 1px solid #d4d2d0; }
+.emp-subtabs { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.emp-subtabs a { display: inline-block; padding: 0.5rem 0.85rem; border-radius: 8px; color: #2d2d2d; text-decoration: none; font-size: 0.9rem; }
+.emp-subtabs a:hover { background: #e4e2e0; }
+.emp-subtabs a.is-active { background: #595959; color: #fff; font-weight: 700; }
+.emp-page-action { margin-left: auto; }
+.emp-card { background: #fff; border: 1px solid #e4e2e0; border-radius: 14px; }
+.emp-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; }
+.emp-empty { padding: 3rem 1.5rem; text-align: center; color: #475569; }
+.emp-empty h2 { color: var(--tp-ink); font-size: 1.35rem; margin: 0 0 0.5rem; }
+@media (max-width: 767px) {
+  .emp-shell { flex-direction: column; }
+  .emp-rail { position: sticky; top: 0; width: 100% !important; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 0.35rem 0.5rem; }
+  .emp-rail-toggle { display: none; }
+  .emp-rail-create { margin: 0; }
+  .emp-rail-list { display: flex; }
+  .emp-rail-label { display: none; }
+  .emp-topbar { position: static; padding: 0.5rem 1rem; }
+  .emp-account-email, .emp-topbar-post { display: none; }
+  .emp-content { padding: 1rem; }
+  .emp-job-row { flex-wrap: wrap; }
+  .emp-job-row > div:first-child { flex-basis: 100%; overflow-wrap: anywhere; }
+  .emp-job-row > div:last-child { flex-wrap: wrap; }
+}
