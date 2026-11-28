@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Rule to document continuously during development (`CLAUDE.md`, README).
 
 ### Fixed
+- Employer side menu: hovering or tabbing to an item no longer scrolls the collapsed menu sideways (icons disappeared and the highlight shifted).
 - Benefits, screening questions and pay type chosen in the job-post wizard were silently dropped by the API; they are now stored.
 - The "Create Job Posting" button on Browse Jobs opened an older form; it now opens the job-post wizard.
 - Swagger UI at `/api-docs` listed no endpoints in the Docker image: the OpenAPI scan looked for `./src/**/*.ts`, which does not exist in the compiled build; it now resolves `modules/**/*.{ts,js}` from the config file (51 paths documented).
@@ -95,6 +96,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The web app falls back to the local API instead of the production API when `NEXT_PUBLIC_API_URL` is missing.
 
 ### Changed
+- TriMerge is the only company on the platform: the employer Company profile page, its account-menu and Tools links are removed (`/employer-dashboard?tab=company` now goes to `/employer`); demo and test employers use "TriMerge" as company name; the job-post page no longer shows a company name.
+- Job-post page without the surrounding frame; Notifications bell without its text label.
 - The job-post wizard is now a page inside the employer portal (side menu and top bar stay visible): `/employer/jobs/new` to create, `/employer/jobs/<id>/edit` to edit a job or finish a draft; Exit or save returns to the jobs table.
 - Employer portal top bar, like Indeed: Help menu (Ask TriMerge, contact support, policies), Notifications bell with a badge and the latest applications awaiting review, account menu with a person icon and the email, and an "Ask TriMerge" button that opens the help assistant (its floating button is hidden in the portal). The "Post a job" button moved out of the top bar (Create new in the side menu and the Jobs page keep it).
 - Employer Home no longer shows the key-number tiles (Open jobs, Drafts, Applications…); they remain on the Analytics page.

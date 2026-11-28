@@ -8,7 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3, Bell, Bot, BriefcaseBusiness, Building2, CalendarDays, ChevronDown, CircleHelp, FolderOpen, Home,
+  BarChart3, Bell, Bot, BriefcaseBusiness, CalendarDays, ChevronDown, CircleHelp, FolderOpen, Home,
   LogOut, Mail, Menu, Plus, Settings, User, UserSearch, Users,
 } from "lucide-react";
 import { useUser } from "@/contexts/userContext/userContext";
@@ -103,7 +103,6 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
               text={<span className="emp-account-email">{user?.email ?? "Account"}</span>}
               chevron
             >
-              <li><Link href="/employer/company"><Building2 size={15} aria-hidden /> Company profile</Link></li>
               <li><Link href="/settings"><Settings size={15} aria-hidden /> Settings</Link></li>
               <li><button type="button" onClick={() => logout()} className="emp-logout"><LogOut size={15} aria-hidden /> Log out</button></li>
             </TopMenu>
@@ -191,7 +190,6 @@ function NotificationsMenu({ pathname }: { pathname: string }) {
       id="employer-notifications-menu"
       label={count ? `Notifications, ${count} new application${count === 1 ? "" : "s"}` : "Notifications"}
       icon={<Bell size={18} aria-hidden />}
-      text={<span className="emp-topbar-text" aria-hidden="true">Notifications</span>}
       badge={count}
       onOpen={() => void load()}
     >

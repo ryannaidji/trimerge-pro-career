@@ -34,7 +34,7 @@ async function account(email, fullName, role) {
 
 const employer = await account('demo.employer@trimerge.local', 'Dana Recruiter', 'Recruiter');
 if (employer.created) {
-  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: employer.token, body: { companyName: 'Sunshine Public Services', industry: 'Government', location: 'Miami, FL', yourRole: 'HR Manager' } });
+  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: employer.token, body: { companyName: 'TriMerge', industry: 'Government', location: 'Miami, FL', yourRole: 'HR Manager' } });
   await api('/api/v1/onboarding/recruiter/step-3', { method: 'POST', token: employer.token, body: { companyOverview: 'We deliver IT and program services to Florida agencies.', benefitsAndOpportunities: 'Health insurance, training budget, hybrid work.', primaryHiringNeeds: 'Engineers, Analysts' } });
   const jobs = [
     { title: 'Cybersecurity Analyst', department: 'TECHNOLOGY', skills: ['NIST', 'SIEM', 'Security+'], location: 'Tallahassee, FL', description: 'Monitor and protect state agency systems against cyber threats.' },

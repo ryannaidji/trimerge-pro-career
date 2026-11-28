@@ -45,7 +45,7 @@ const sessions: Record<string, { accessToken: string; refreshToken?: string; use
 
 test.beforeAll(async () => {
   const emp = await signUp(employer.email, employer.name, 'Recruiter');
-  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: emp.accessToken, body: { companyName: 'Sunshine Public Services', industry: 'Government', location: 'Orlando, FL', yourRole: 'HR Manager' } });
+  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: emp.accessToken, body: { companyName: 'TriMerge', industry: 'Government', location: 'Orlando, FL', yourRole: 'HR Manager' } });
   await api('/api/v1/onboarding/recruiter/step-3', { method: 'POST', token: emp.accessToken, body: { companyOverview: 'We support county programs.', benefitsAndOpportunities: 'Training and hybrid work.', primaryHiringNeeds: 'Analysts' } });
   const job = await api('/api/v1/jobs', { method: 'POST', token: emp.accessToken, body: { title: jobTitle, description: 'Manage federal and state grant reporting.', department: 'OPERATIONS', employmentType: 'FULL_TIME', status: 'OPEN', skills: ['Grants Management', 'Excel'], location: 'Orlando, FL' } });
   const jobId = job.data?.job?.id || job.data?.job?._id || job.data?.id;
@@ -216,7 +216,8 @@ test('employer portal top bar: Help, Notifications, account and Ask TriMerge', a
   await expect(page.getByRole('link', { name: 'See all candidates' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Account menu/ }).click();
-  await expect(page.getByRole('link', { name: 'Company profile' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Company profile' })).toHaveCount(0); // TriMerge is the only company
   await page.keyboard.press('Escape');
   // The floating launcher is hidden in the portal; the top bar button opens the assistant in Employer mode
   await page.getByRole('button', { name: 'Ask TriMerge' }).click();
@@ -589,15 +590,6 @@ test('employer: hiring stages, private marks and find candidates (portal phase 3
   // The candidate never sees the employer's mark
   const mine = await api('/api/v1/applications/my-applications', { token: sessions.candidate.accessToken });
   expect(JSON.stringify(mine.data)).not.toContain('"interest"');
-});
-
-test('employer: upload a company logo (#53)', async ({ page }) => {
-  await signIn(page, 'employer');
-  await page.goto('/employer/company');
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
-  await page.getByLabel(/Upload a logo|Replace logo/).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
-  await expect(page.getByText('Logo updated.', { exact: false })).toBeVisible();
-  await expectAccessible(page);
 });
 
 test('employer: departments match TriMerge sectors (#62)', async ({ page }) => {
