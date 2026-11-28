@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Employer jobs table (portal phase 2, Indeed-style): search by title, status pills, location, tag and sort filters, candidate counts (All / New) per job, Open / Closed status select, drafts with "Finish posting", `⋯` menu (Manage tags, Delete job), pagination; card layout on phones.
+- Private job tags: "Manage tags" dialog, Tags page (`/employer/jobs/tags`) with job counts, rename and delete; `GET /api/v1/jobs/employer/tags`, `PATCH` / `DELETE /api/v1/jobs/employer/tags/:name`. Tags are never returned to candidates or visitors.
+- `GET /api/v1/jobs/employer/my-jobs` filters (`status` list, `search`, `location`, `tag`, `sort`) and per-job candidate counts from one aggregation.
 - Employer portal shell inspired by Indeed for Employers (phase 1 of `docs/employer-portal-redesign.md`): dark icon rail (Create new, Home, Jobs, Talent search, Candidates, Interviews, Analytics, Tools), top bar with "Post a job" and an account menu, page headers with sub-tabs. New routes under `/employer`: Home with recent job activity and section cards, Jobs, Create new (`/employer/jobs/new`), Candidates, Talent search, Company profile, Tools, and placeholders for Interviews and Analytics.
 - `docs/employer-portal-redesign.md`: structure of the Indeed for Employers portal (observed read-only) and the proposed TriMerge employer portal (routes, mapping, phases).
 - Job-post wizard rebuilt as one question per screen (Indeed-style): template or new post, title, location type, location, number of hires, hiring timeframe, job type (now with Temporary), pay (range / starting / maximum / exact, per hour to per year), 17 benefits, description, screening questions, and a review with Edit links, preview and confirm. See `docs/job-posting-workflow.md`.
@@ -86,6 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The web app falls back to the local API instead of the production API when `NEXT_PUBLIC_API_URL` is missing.
 
 ### Changed
+- Employer Home and the Jobs page load candidate counts with the jobs instead of one request per job.
 - Employers now land on `/employer` after login; `/employer-dashboard` redirects to the matching `/employer` page (old `?tab=` and `?new=1` links keep working).
 - Browser tests updated for the new employer routes and the one-question-per-screen job-post wizard.
 - Privacy policy explains talent-search visibility, the opt-out and that documents are only shared with employers the candidate applies to (#60).

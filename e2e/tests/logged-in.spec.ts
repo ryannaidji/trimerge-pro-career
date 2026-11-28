@@ -306,7 +306,7 @@ test('new candidate: unfinished onboarding returns to onboarding and blocks appl
 test('employer: editing a job keeps the city (#89)', async ({ page }) => {
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
-  const row = page.locator('div').filter({ hasText: cityJob }).filter({ has: page.getByTitle('Edit job') }).last();
+  const row = page.getByRole('row').filter({ hasText: cityJob });
   await row.getByTitle('Edit job').click();
   const wizard = await advanceWizard(page);
   await wizard.getByRole('button', { name: /Save changes/ }).click();
@@ -317,9 +317,9 @@ test('employer: editing a job keeps the city (#89)', async ({ page }) => {
 test('employer: close and reopen a job (#90)', async ({ page }) => {
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
-  const row = page.locator('div').filter({ hasText: closeJob }).filter({ has: page.getByTitle('Edit job') }).last();
-  await row.getByRole('button', { name: 'Close job' }).click();
-  await expect(row.getByRole('button', { name: 'Reopen job' })).toBeVisible({ timeout: 20_000 });
+  const status = page.getByLabel(`Status for ${closeJob}`);
+  await status.selectOption('CLOSED');
+  await expect(page.getByText(`"${closeJob}" is now closed.`)).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await publicJobs(closeJob)).length).toBe(0);
   // A closed job is also hidden from signed-in candidates
   await signIn(page, 'candidate');
@@ -328,9 +328,34 @@ test('employer: close and reopen a job (#90)', async ({ page }) => {
   await expect(page.getByText('No jobs match your search')).toBeVisible({ timeout: 20_000 });
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
-  await row.getByRole('button', { name: 'Reopen job' }).click();
-  await expect(row.getByRole('button', { name: 'Close job' })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel(`Status for ${closeJob}`).selectOption('OPEN');
+  await expect(page.getByText(`"${closeJob}" is now open.`)).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await publicJobs(closeJob)).length).toBe(1);
+});
+
+test('employer: jobs table filters, counts and private tags (portal phase 2)', async ({ page }) => {
+  await signIn(page, 'employer');
+  await page.goto('/employer/jobs');
+  const row = page.getByRole('row').filter({ hasText: jobTitle });
+  await expect(row.getByRole('link', { name: /1\s*All/ })).toBeVisible({ timeout: 20_000 }); // the candidate applied
+  await row.getByRole('button', { name: `More actions for ${jobTitle}` }).click();
+  await page.getByRole('button', { name: 'Manage tags' }).click();
+  const tag = `Grants ${test.info().project.name}`;
+  await page.getByPlaceholder('Add a tag, e.g. Federal').fill(tag);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Save tags' }).click();
+  await expect(page.getByText(`Tags saved for "${jobTitle}".`)).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Filter by tag').selectOption(tag);
+  await expect(page.getByRole('status').filter({ hasText: /^1 result$/ })).toBeVisible();
+  await expectAccessible(page);
+  // Tags page lists it and links back to the filtered table
+  await page.getByRole('link', { name: 'Tags', exact: true }).click();
+  // On phones each cell is also named by its column label ("Tag name")
+  await expect(page.getByRole('cell', { name: new RegExp(`^(Tag name )?${tag}$`) })).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(page);
+  // Candidates never see tags
+  const job = (await publicJobs(jobTitle))[0] as Record<string, unknown>;
+  expect(JSON.stringify(job)).not.toContain(tag);
 });
 
 test('candidate: an applied job shows Applied instead of Apply Now (#94)', async ({ page }) => {
@@ -509,7 +534,7 @@ test('session: an expired access token is refreshed automatically (#55)', async 
 
 test('employer: review an applicant and shortlist them (#47, #48)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer/jobs');
+  await page.goto('/employer');
   await expect(page.getByText('Applications', { exact: true }).first()).toBeVisible(); // overview (#54)
   await page.getByRole('link', { name: 'Candidates' }).first().click();
   await page.getByRole('button', { name: new RegExp(jobTitle) }).first().click();

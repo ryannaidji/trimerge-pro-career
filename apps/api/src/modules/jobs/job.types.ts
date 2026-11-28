@@ -40,6 +40,8 @@ export interface Job {
   screeningQuestions?: string[];
   applicationSettings?: JobApplicationSettings;
   skills: string[];
+  // Private labels the employer uses to group jobs (employer portal "Tags")
+  tags?: string[];
   status: JobStatus;
 }
 

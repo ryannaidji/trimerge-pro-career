@@ -637,6 +637,61 @@ select:focus-visible,
 .emp-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; }
 .emp-empty { padding: 3rem 1.5rem; text-align: center; color: #475569; }
 .emp-empty h2 { color: var(--tp-ink); font-size: 1.35rem; margin: 0 0 0.5rem; }
+/* Employer jobs table, filters and dialogs (phase 2) */
+.emp-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1rem; }
+.emp-search { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.75rem; border: 1px solid #94a3b8; border-radius: 10px; background: #fff; flex: 1 1 14rem; max-width: 22rem; color: #475569; }
+.emp-search input { border: none; outline: none; padding: 0.6rem 0; width: 100%; font-size: 0.92rem; background: transparent; }
+.emp-search:focus-within { outline: 2px solid var(--tp-primary); outline-offset: 1px; }
+.emp-pills { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; }
+.emp-pill { padding: 0.45rem 0.85rem; border-radius: 999px; border: 1px solid #94a3b8; background: #fff; color: #334155; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.emp-pill[aria-pressed="true"] { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+.emp-filter-field input, .emp-filter-field select, .emp-input { padding: 0.55rem 0.75rem; border: 1px solid #94a3b8; border-radius: 10px; background: #fff; font-size: 0.88rem; color: var(--tp-ink); min-width: 0; }
+.emp-filter-field input { width: 10rem; }
+.emp-input { width: 100%; box-sizing: border-box; }
+.emp-result-count { font-weight: 700; color: #334155; font-size: 0.9rem; }
+.emp-link-btn { background: none; border: none; color: var(--tp-primary); font-weight: 700; cursor: pointer; padding: 0.3rem; text-decoration: underline; }
+.emp-notice { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 0.65rem 0.9rem; border-radius: 10px; font-weight: 600; }
+.emp-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 0.65rem 0.9rem; border-radius: 10px; font-weight: 600; }
+.emp-muted { color: #475569; font-size: 0.85rem; }
+.emp-table-wrap { overflow: visible; }
+.emp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.emp-table th { text-align: left; font-size: 0.8rem; font-weight: 700; color: #334155; padding: 0.75rem 1rem; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; }
+.emp-table th:first-child { border-top-left-radius: 14px; }
+.emp-table th:last-child { border-top-right-radius: 14px; }
+.emp-table td { padding: 0.85rem 1rem; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+.emp-table tbody tr:last-child td { border-bottom: none; }
+.emp-table tbody tr:hover { background: #f8fafc; }
+.emp-job-title { font-weight: 700; color: #1e3a8a; overflow-wrap: anywhere; }
+a.emp-job-title { text-decoration: underline; }
+.emp-tag-list { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0 0; padding: 0; }
+.emp-tag-list li { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 0.75rem; font-weight: 600; }
+.emp-tag-list--edit li button { border: none; background: none; cursor: pointer; color: inherit; display: grid; place-items: center; padding: 0.1rem; }
+.emp-counts { display: flex; gap: 1rem; }
+.emp-counts a { display: grid; color: var(--tp-primary); text-decoration: none; font-size: 0.82rem; }
+.emp-counts a strong { font-size: 1.05rem; color: var(--tp-ink); }
+.emp-counts a:hover { text-decoration: underline; }
+.emp-draft-note { display: inline-block; background: #fef2f2; color: #991b1b; padding: 0.35rem 0.6rem; border-radius: 8px; font-weight: 600; font-size: 0.82rem; }
+.emp-finish-btn { padding: 0.45rem 0.85rem !important; font-size: 0.85rem; }
+.emp-status { padding: 0.45rem 0.7rem; border-radius: 10px; border: 1px solid #94a3b8; background: #fff; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+.emp-status--open { border-color: #15803d; color: #166534; }
+.emp-status--closed { border-color: #b91c1c; color: #991b1b; }
+.emp-actions-cell { white-space: nowrap; text-align: right; }
+.emp-actions-cell > * { display: inline-flex; vertical-align: middle; margin-left: 0.3rem; }
+.emp-icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; }
+.emp-icon-btn:hover { background: #f1f5f9; }
+.emp-danger { color: #b91c1c !important; }
+.emp-menu { position: absolute; right: 0; top: calc(100% + 4px); list-style: none; margin: 0; padding: 0.35rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); z-index: 50; min-width: 170px; text-align: left; }
+.emp-menu button { display: block; width: 100%; text-align: left; padding: 0.5rem 0.65rem; border: none; background: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; color: var(--tp-ink); }
+.emp-menu button:hover { background: #f1f5f9; }
+.emp-pager { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem; }
+.emp-pager button { padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 700; color: var(--tp-primary); cursor: pointer; }
+.emp-pager button:disabled { color: #94a3b8; cursor: not-allowed; }
+.emp-dialog-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 2000; }
+.emp-dialog { background: #fff; border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 30rem; box-shadow: 0 30px 80px rgba(2,6,23,0.3); }
+.emp-dialog h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
+.emp-dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.25rem; }
+.emp-danger-btn { padding: 0.6rem 1rem; border-radius: 10px; border: none; background: #b91c1c; color: #fff; font-weight: 700; cursor: pointer; }
+
 @media (max-width: 767px) {
   .emp-shell { flex-direction: column; }
   .emp-rail { position: sticky; top: 0; width: 100% !important; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 0.35rem 0.5rem; }
@@ -648,6 +703,16 @@ select:focus-visible,
   .emp-account-email, .emp-topbar-post { display: none; }
   .emp-content { padding: 1rem; }
   .emp-job-row { flex-wrap: wrap; }
+  .emp-search { max-width: none; }
+  .emp-filter-field, .emp-filter-field input, .emp-filter-field select { flex: 1 1 8rem; width: 100%; }
+  /* Cells become blocks on phones; explicit ARIA roles in the markup keep the table semantics */
+  .emp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .emp-table, .emp-table tbody, .emp-table tr, .emp-table td { display: block; width: 100%; box-sizing: border-box; }
+  .emp-table tr { border-bottom: 1px solid #e2e8f0; padding: 0.5rem 0; }
+  .emp-table td { border: none; padding: 0.35rem 1rem; }
+  .emp-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; }
+  .emp-table td.emp-actions-cell::before { content: none; }
+  .emp-actions-cell { text-align: left; }
   .emp-job-row > div:first-child { flex-basis: 100%; overflow-wrap: anywhere; }
   .emp-job-row > div:last-child { flex-wrap: wrap; }
 }

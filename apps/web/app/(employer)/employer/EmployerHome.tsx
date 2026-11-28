@@ -30,23 +30,17 @@ export default function EmployerHome() {
     let alive = true;
     (async () => {
       try {
-        const res = await authFetch("/api/v1/jobs/employer/my-jobs?page=1&limit=4");
+        // Counts come with the jobs (one request; see GET /jobs/employer/my-jobs)
+        const res = await authFetch("/api/v1/jobs/employer/my-jobs?page=1&limit=4&sort=newest");
         const data = res.ok ? await res.json() : { jobs: [] };
-        const list: Array<Record<string, unknown>> = Array.isArray(data?.jobs) ? data.jobs : [];
-        const withCounts = await Promise.all(list.map(async (j) => {
-          const id = String(j.id ?? j._id ?? "");
-          let total: number | null = null;
-          let awaiting: number | null = null;
-          try {
-            const r = await authFetch(`/api/v1/applications/job/${encodeURIComponent(id)}?page=1&limit=100`);
-            if (r.ok) {
-              const d = await r.json();
-              const apps: Array<{ status?: string }> = Array.isArray(d?.applications) ? d.applications : [];
-              total = d?.pagination?.total ?? apps.length;
-              awaiting = apps.filter((a) => a.status === "PENDING").length;
-            }
-          } catch { /* counts stay unknown */ }
-          return { id, title: String(j.title ?? "Untitled job"), location: String(j.location ?? "Remote"), status: String(j.status ?? ""), total, awaiting };
+        const list: Array<Record<string, unknown> & { candidates?: { total: number; new: number } }> = Array.isArray(data?.jobs) ? data.jobs : [];
+        const withCounts: RecentJob[] = list.map((j) => ({
+          id: String(j.id ?? j._id ?? ""),
+          title: String(j.title ?? "Untitled job"),
+          location: String(j.location ?? "Remote"),
+          status: String(j.status ?? ""),
+          total: j.candidates?.total ?? null,
+          awaiting: j.candidates?.new ?? null,
         }));
         if (alive) setJobs(withCounts);
       } catch {

@@ -47,6 +47,9 @@ const jobSchema = new Schema<JobDocument>(
       backgroundCheck: { type: Boolean, default: false },
     },
     skills: { type: [String], default: [] },
+    // Private labels the employer uses to group jobs. Not loaded by default (select: false) so public,
+    // candidate and admin responses never include them; employer queries ask for '+tags'.
+    tags: { type: [String], default: [], select: false },
     status: {
       type: String,
       enum: ['OPEN', 'CLOSED', 'DRAFT'],
@@ -57,6 +60,7 @@ const jobSchema = new Schema<JobDocument>(
 );
 
 jobSchema.index({ employerId: 1, createdAt: -1 });
+jobSchema.index({ employerId: 1, tags: 1 });
 jobSchema.index({ status: 1, employmentType: 1, department: 1, createdAt: -1 });
 
 export const JobModel = model<JobDocument>('Job', jobSchema);
