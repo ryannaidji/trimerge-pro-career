@@ -12,6 +12,9 @@ const applicationSchema = new Schema<ApplicationDocument>(
       default: 'PENDING',
     },
 
+    // Candidate's answer when the job requires U.S. citizenship
+    isUsCitizen: { type: Boolean },
+
     // Optional text cover letter
     coverLetter: { type: String, trim: true },
 

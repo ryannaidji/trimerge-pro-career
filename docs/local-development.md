@@ -53,3 +53,4 @@ docker compose logs -f api   # look for "📧 [email:console]"
 | Browser | `cd e2e && npm ci && npx playwright test` | 76 Playwright tests on desktop and mobile: public and logged-in pages, axe accessibility, no horizontal overflow |
 
 All three run in GitHub Actions (`.github/workflows/ci.yml`, job `e2e` starts the Docker stack).
+- API documentation (Swagger UI): http://localhost:4000/api-docs

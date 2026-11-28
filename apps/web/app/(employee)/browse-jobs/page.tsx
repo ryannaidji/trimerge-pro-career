@@ -687,6 +687,7 @@ function BrowseJobs() {
               <option value="FULL_TIME">Full time</option>
               <option value="PART_TIME">Part time</option>
               <option value="CONTRACT">Contract</option>
+              <option value="TEMPORARY">Temporary</option>
               <option value="INTERNSHIP">Internship</option>
             </select>
           </div>
@@ -744,7 +745,7 @@ function BrowseJobs() {
                 <div style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#0f172a' }}>Select a job to view details</div>
                 <div style={{ fontSize: '0.95rem', lineHeight: 1.65, color: '#64748b' }}>Open a listing to see the full description, skills, and available actions.</div>
                 {state.user?.accountType === 'EMPLOYER' && (
-                  <button onClick={() => setShowCreateModal(true)} className="tp-btn-primary" style={{ marginTop: '1.25rem' }}>
+                  <button onClick={() => window.location.assign('/employer-dashboard?tab=jobs&new=1')} className="tp-btn-primary" style={{ marginTop: '1.25rem' }}>
                     Create Job Posting
                   </button>
                 )}
@@ -772,7 +773,7 @@ function BrowseJobs() {
 
       {applyingToJob && (
         <ApplicationWizard
-          job={applyingToJob as { _id?: string; id?: string; title?: string; department?: string; location?: string; applicationQuestions?: string[] }}
+          job={applyingToJob as React.ComponentProps<typeof ApplicationWizard>['job']}
           onClose={() => setApplyingToJob(null)}
         />
       )}

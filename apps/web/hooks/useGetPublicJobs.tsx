@@ -19,7 +19,7 @@ export type PublicJob = {
   description: string
   requirements?: string
   location?: string
-  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP'
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TEMPORARY' | 'INTERNSHIP'
   department?: 'ENGINEERING' | 'MARKETING' | 'HR' | 'SALES' | 'DESIGN'
   salaryMin?: number
   salaryMax?: number

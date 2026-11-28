@@ -24,6 +24,8 @@ export interface Application {
   candidateId: Types.ObjectId;
   status: ApplicationStatus;
 
+  isUsCitizen?: boolean;
+
   // Cover letter
   coverLetter?: string;
 

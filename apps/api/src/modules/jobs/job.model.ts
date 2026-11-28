@@ -1,6 +1,10 @@
 import { ALL_DEPARTMENTS } from './departments';
 import { Schema, model } from 'mongoose';
 import { JobDocument } from './job.types';
+import {
+  APPLICATION_METHODS, EMPLOYMENT_TYPES, HIRING_TIMEFRAMES, LOCATION_TYPES,
+  PAY_DISPLAYS, PAY_RATES, RESUME_REQUIREMENTS,
+} from './job.constants';
 
 const jobSchema = new Schema<JobDocument>(
   {
@@ -11,7 +15,7 @@ const jobSchema = new Schema<JobDocument>(
     location: { type: String, trim: true },
     employmentType: {
       type: String,
-      enum: ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP'],
+      enum: [...EMPLOYMENT_TYPES],
       required: true,
     },
     department: {
@@ -23,6 +27,25 @@ const jobSchema = new Schema<JobDocument>(
     salaryMin: { type: Number },
     salaryMax: { type: Number },
     currency: { type: String, trim: true, default: 'USD' },
+    // Job-post wizard fields
+    locationType: { type: String, enum: [...LOCATION_TYPES] },
+    residencyRequired: { type: Boolean, default: false },
+    usCitizenRequired: { type: Boolean, default: false },
+    numberOfHires: { type: Number, min: 1 },
+    hiringTimeframe: { type: String, enum: [...HIRING_TIMEFRAMES] },
+    payDisplay: { type: String, enum: [...PAY_DISPLAYS] },
+    payRate: { type: String, enum: [...PAY_RATES] },
+    benefits: { type: [String], default: [] },
+    screeningQuestions: { type: [String], default: [] },
+    applicationSettings: {
+      method: { type: String, enum: [...APPLICATION_METHODS], default: 'PLATFORM' },
+      email: { type: String, trim: true },
+      resume: { type: String, enum: [...RESUME_REQUIREMENTS], default: 'OPTIONAL' },
+      updatesEmail: { type: String, trim: true },
+      accommodationsContact: { type: String, trim: true },
+      fairChance: { type: Boolean, default: false },
+      backgroundCheck: { type: Boolean, default: false },
+    },
     skills: { type: [String], default: [] },
     status: {
       type: String,

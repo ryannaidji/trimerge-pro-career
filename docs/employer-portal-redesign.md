@@ -1,0 +1,93 @@
+# Employer portal redesign (inspired by Indeed for Employers)
+
+**Author:** Ryan Naidji
+**Date:** 2026-11-28
+**Status:** Proposal, not implemented yet
+
+## Source
+
+On 2026-11-28 we looked at the Indeed for Employers website through the TriMerge employer account. We only viewed pages and did not create, change or delete anything. We captured the page structure only and did not copy any candidate data. We did not open individual candidate profiles, because opening one marks the application as seen. The job detail page asked for extra verification, so we stopped there.
+
+## What Indeed does
+
+### Global layout
+- **Left icon rail** (dark, can be expanded with the menu button): `+` Create new, Home, Jobs, Smart Sourcing, Candidates, Interviews, Analytics, Tools.
+- **Top bar**: logo, Help, Notifications, Messages, account menu (email), "Ask Scout" assistant button.
+- Each section has a **page title followed by pill sub-tabs** (e.g. `Jobs | All jobs · Tags`, `Interviews | All interviews · Interview availability`, `Tools | Overview · Action Center · ATS Integrations · Automations …`) and a primary action on the right (`Post a job`).
+- Dismissible banners for alerts (2FA, review required, new features).
+
+### Create new (`/job-posting/choose-flow`)
+- "Create a job post" → "How would you like to post your job?"
+  - **Use a previous job as a template** ("Save time" badge): search by title, filters Status / Location / Tags, sort (Newest), list of past jobs (title, location, date).
+  - **Create a brand new post**.
+- `Continue` → one-question-per-screen wizard (already rebuilt in TriMerge as `JobPostWizard`).
+
+### Home (`/home`)
+- "Welcome, {first name}" + "Update info".
+- Promotional/insight card ("Competition is high for some of your jobs").
+- **Recent job activity**: 4 job cards with title, location, and links: _N active candidates_, _N awaiting review_, _N unread messages_; "View all jobs".
+- **Section cards grid**: Jobs (Post a job, View jobs posted by me), Smart Sourcing (View matched candidates), Candidates (Review recent candidates, View messages), Upcoming interviews (See all), Brand, Analytics (Go to Hiring Insights), Tools.
+
+### Jobs (`/jobs`)
+- Sub-tabs: **All jobs**, **Tags**.
+- Filters: Needs review (count badge), Status (multi), Title, Location, Plan, Assignee, "N filters applied", result count.
+- Table: checkbox, star, **Job title** (+ location), **Candidates** (All · New · Matches, each clickable), Plan, **Date posted** (relative + absolute), **Assignee**, **Job status** dropdown (Open / Paused / Closed / Draft / Flagged), `⋯` actions.
+- Drafts show "Your job post is incomplete → Finish posting".
+- Pagination.
+- **Tags** page: table Tag name, Description, Jobs (count link), Creator, Date created, Date modified, edit/delete, `+ Create tag`.
+
+### Candidates (`/candidates`)
+- Job selector at the top ("All open and paused jobs ▾"), `Add candidate`.
+- Tabs: **Recruiting Assistant**, **Find candidates** (matches for a job), **Manage candidates**.
+- Pipeline stage tabs with counts: Invited · All applications · New · Reviewing · Contacting · Interviewing · Rejected · Hired.
+- Toolbar: Sort by (apply date), Location, Interest marked, Search candidates.
+- Rows: name, location, "Applied {date}", job applied to (link); **work experience** (last 2 roles with company and years); **Activity** ("New application", "Awaiting review · for N days", "Reviewing", "Marked undecided · Send message"); **Interest** quick buttons ✓ Shortlist / ? Maybe / ✗ Reject; `⋯` (Message, Call, Set up interview, Mark as hired, Delete).
+- Pagination "Showing 1–20 of N".
+
+### Interviews (`/interviews`)
+- Sub-tabs: All interviews, Interview availability.
+- Account filter; list tabs Upcoming · Pending · Action needed · Past (counts); detail panel on the right; empty state "You don't have upcoming interviews".
+
+### Analytics (`/hiring-insights`)
+- Month selector; form Country / Job title or category / Job location → "Generate report" (market data: salary, job seekers, competition).
+
+### Tools (`/tools`)
+- Sub-tabs + overview cards: Action Center, ATS Integrations, Automations, Employer products, Insights, Employer Guide, AI Job Description Generator.
+
+### Smart Sourcing (`resumes.indeed.com`)
+- Sub-tabs: Find candidates, Plans and Pricing, Projects, Saved searches; country selector.
+- Search bar "Job title, skills, companies" + "City, state, or ZIP" + popular searches.
+
+### Messages (`/messages`)
+- Inbox list on the left (filter by job), each thread shows "Applied to {job}", candidate name, last message, date; conversation pane on the right.
+
+## TriMerge today
+
+`/employer-dashboard` is one page with three tabs (Jobs, Applications, Company) and a collapsible sidebar, plus `/talent-search`. The job-post wizard (`JobPostWizard.tsx`) already follows the Indeed flow.
+
+## Proposed TriMerge structure
+
+| Indeed | TriMerge route | Built from | Notes |
+|---|---|---|---|
+| Left rail + top bar | `app/(employer)/layout.tsx` shared shell | existing sidebar | Rail: Create new, Home, Jobs, Talent search, Candidates, Interviews, Analytics, Tools. Top bar: Help, Notifications, Messages, account menu. |
+| Create new | `/employer/jobs/new` | `JobPostWizard` (template / new step already exists) | Add search + filters on the template list. |
+| Home | `/employer` | dashboard overview numbers (#54) | Welcome, recent job activity cards, section cards. |
+| Jobs + Tags | `/employer/jobs`, `/employer/jobs/tags` | jobs API | Filters, counts All/New per job, status dropdown, drafts, tags (new field `tags[]` on Job). |
+| Candidates | `/employer/candidates` | applicant manager (#47, #48) | Job selector, stage tabs with counts, interest ✓ ? ✗, experience summary. "Find candidates" = rule-based matches for a job (also covers the feedback "recommend people who already applied to other jobs"). |
+| Interviews | `/employer/interviews` | **new** `interviews` module | Schedule from a candidate, Upcoming / Pending / Past, email via console driver. |
+| Analytics | `/employer/analytics` | **new** aggregation endpoint | Our own numbers only (views, applications per job, stage funnel, time to hire). No external market data (free stack). |
+| Tools | `/employer/tools` | existing assistants | Cards: Job description assistant (#40), inclusive-language check, resume parser, export. |
+| Smart Sourcing | `/employer/talent-search` | existing talent search (#41) | Restyle: search + location, saved searches. |
+| Messages | `/employer/messages` | **new** `messages` module | Optional, later phase. |
+
+All of it stays free and local: no paid AI or external data (see the local-only rule).
+
+## Phases
+
+1. **Shell and navigation**: shared employer layout (rail + top bar + page header with sub-tabs), routes, redirects from `/employer-dashboard?tab=…`.
+2. **Home and Jobs**: home overview, jobs table with filters/status/drafts, tags.
+3. **Candidates**: pipeline stages, interest quick actions, job selector, Find candidates (cross-job matches).
+4. **Interviews and Analytics**: interview scheduling module, employer analytics.
+5. **Tools, Talent search restyle, Messages** (optional).
+
+Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge into `dev`.

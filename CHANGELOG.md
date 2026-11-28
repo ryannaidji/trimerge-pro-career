@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `docs/employer-portal-redesign.md`: structure of the Indeed for Employers portal (observed read-only) and the proposed TriMerge employer portal (routes, mapping, phases).
+- Job-post wizard rebuilt as one question per screen (Indeed-style): template or new post, title, location type, location, number of hires, hiring timeframe, job type (now with Temporary), pay (range / starting / maximum / exact, per hour to per year), 17 benefits, description, screening questions, and a review with Edit links, preview and confirm. See `docs/job-posting-workflow.md`.
+- U.S. citizenship requirement on job posts: badge on the job, required "Are you a U.S. citizen?" question in the application, enforced by the API (`isUsCitizen` stored on the application).
+- Editable application settings per job (application method, require resume, application updates email, accommodations contact, fair chance hiring, background check), shown on the job post and enforced when applying.
+- Unit tests for the new job and application validation.
 - `scripts/seed-demo.mjs`: demo candidate, employer (with 3 jobs) and admin logins for local testing.
 - Job departments aligned with TriMerge's 12 sectors (Government & Public Sector, Technology, Accounting & Finance, Emergency Management…); legacy values still accepted and shown with readable labels (#62).
 - Employer applicant manager: real candidate details, cover letter, documents, search and status filter, and a status control (New, Reviewed, Shortlisted, Not selected, Hired) with email to the candidate (#47, #48).
@@ -59,6 +64,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/launch-plan.md`: prioritized plan to reach a launch-ready MVP by 2026-10-30.
 - `docs/repository-restructure.md`: how the original repository was analyzed and restructured.
 - Rule to document continuously during development (`CLAUDE.md`, README).
+
+### Fixed
+- Benefits, screening questions and pay type chosen in the job-post wizard were silently dropped by the API; they are now stored.
+- The "Create Job Posting" button on Browse Jobs opened an older form; it now opens the job-post wizard.
+- Swagger UI at `/api-docs` listed no endpoints in the Docker image: the OpenAPI scan looked for `./src/**/*.ts`, which does not exist in the compiled build; it now resolves `modules/**/*.{ts,js}` from the config file (51 paths documented).
 
 ### Security
 - Removed logs of the MongoDB URI, access tokens, API responses, login responses and OTP codes (#17).
