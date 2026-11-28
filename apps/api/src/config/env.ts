@@ -38,12 +38,20 @@ const envSchema = z.object({
   UPLOADS_DIR: z.string().default('uploads'),
   CLOUDINARY_URL: z.string().optional(),
 
-  OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL: z.string().default('gpt-4.1-mini'),
+  // AI matching (see docs/ai.md). Off unless AI_MATCHING_ENABLED=true; the LLM is chosen by LLM_PROVIDER
   AI_MATCHING_ENABLED: z
     .string()
-    .default('true')
+    .default('false')
     .transform((value) => value === 'true'),
+  AI_MATCHING_ON_APPLY: z.string().default('false'),
+  LLM_PROVIDER: z.enum(['groq', 'ollama', 'openrouter', 'openai', 'anthropic', 'custom']).default('groq'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_MIN_INTERVAL_MS: z.string().optional(),
+  // Older name, still read when LLM_PROVIDER=openai
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().optional(),
 });
 
 const _env = envSchema

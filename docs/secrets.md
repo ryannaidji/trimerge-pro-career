@@ -20,7 +20,7 @@
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | API | **Yes** | random, generated locally |
 | `MAILGUN_API_KEY` | API (`MAIL_DRIVER=mailgun`) | **Yes** | not set (`console` driver) |
 | `CLOUDINARY_URL` | API (`STORAGE_DRIVER=cloudinary`) | **Yes** | not set (`local` driver) |
-| `OPENAI_API_KEY` | API (AI matching) | **Yes** | not set (AI disabled) |
+| `LLM_API_KEY` (or legacy `OPENAI_API_KEY`) | API (AI matching, any provider) | **Yes** | not set (AI disabled) |
 | `CORS_ORIGIN`, `PUBLIC_API_URL`, `NEXT_PUBLIC_*`, `BASEURL`, `SITE_URL` | API / web | No | localhost URLs |
 
 ## Review results

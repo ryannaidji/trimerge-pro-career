@@ -11,6 +11,7 @@ import { JobModel } from '../jobs/job.model';
 import { CandidateProfileModel } from '../candidates/candidate.model';
 import { calculateSkillScore, getTextMatchScore, getTitleMatchScore } from '../dashboard/dashboard.service';
 import { ApplicationModel } from './application.model';
+import { AiMatchEvaluationModel } from '../ai-matching/ai-match.model';
 import { APPLICATION_STATUSES, ApplicationInterest } from './application.constants';
 import { EmployerPipelineQuery } from './application.schemas';
 
@@ -36,7 +37,7 @@ async function employerJobs(employerId: string) {
 /** Applications + candidate user + profile, shaped for the portal. */
 async function loadItems(filter: Record<string, unknown>, jobsById: Map<string, JobLite>) {
   const apps = await ApplicationModel.find(filter)
-    .select('+interest jobId candidateId status interest createdAt updatedAt coverLetter resumeFileUrl coverLetterFileUrl isUsCitizen')
+    .select('+interest jobId candidateId status interest createdAt updatedAt coverLetter resumeFileUrl coverLetterFileUrl isUsCitizen aiMatchStatus aiOverallScore aiRecommendation')
     .populate('candidateId', 'email status profile.firstName profile.lastName')
     .sort({ createdAt: -1 })
     .limit(MAX_SCAN)
@@ -62,6 +63,10 @@ async function loadItems(filter: Record<string, unknown>, jobsById: Map<string, 
       resumeFileUrl: (a.resumeFileUrl || p?.resumeUrl) as string | undefined,
       coverLetterFileUrl: a.coverLetterFileUrl as string | undefined,
       isUsCitizen: a.isUsCitizen as boolean | undefined,
+      // Advisory AI match score, when the applicant has been scored (Candidates › AI ranking)
+      ai: a.aiMatchStatus === 'COMPLETED' && typeof a.aiOverallScore === 'number'
+        ? { score: a.aiOverallScore as number, recommendation: a.aiRecommendation as string }
+        : null,
       job: job ? { id: String(job._id), title: job.title, location: job.location ?? '' } : null,
       candidate: {
         id: user ? String(user._id) : null,
@@ -119,6 +124,8 @@ export const employerPipelineService = {
 
     if (status) items = items.filter((i) => i.status === status);
     if (sort === 'oldest') items.reverse();
+    // Best AI score first; applicants without a score keep their date order at the end
+    if (sort === 'ai') items.sort((a, b) => (b.ai?.score ?? -1) - (a.ai?.score ?? -1));
 
     const total = items.length;
     const start = (page - 1) * limit;
@@ -142,7 +149,25 @@ export const employerPipelineService = {
           .filter((o) => o.id !== item.id)
           .map((o) => ({ id: o.id, status: o.status, createdAt: o.createdAt, job: o.job }))
       : [];
-    return { application: publicItem(item), otherApplications: others };
+    // Full AI evaluation for the candidate page (advisory)
+    const evaluation: any = await AiMatchEvaluationModel.findOne({ applicationId: item.id })
+      .select('overallScore recommendation confidenceLevel recruiterSummary strengths concerns requiredSkillsMatched requiredSkillsMissing preferredSkillsMissing aiModel updatedAt')
+      .lean();
+    const aiMatch = evaluation
+      ? {
+          score: evaluation.overallScore,
+          recommendation: evaluation.recommendation,
+          confidenceLevel: evaluation.confidenceLevel,
+          summary: evaluation.recruiterSummary,
+          strengths: evaluation.strengths ?? [],
+          concerns: evaluation.concerns ?? [],
+          requiredSkillsMatched: evaluation.requiredSkillsMatched ?? [],
+          requiredSkillsMissing: evaluation.requiredSkillsMissing ?? [],
+          model: evaluation.aiModel,
+          evaluatedAt: evaluation.updatedAt,
+        }
+      : null;
+    return { application: publicItem(item), otherApplications: others, aiMatch };
   },
 
   async setInterest(employerId: string, applicationId: string, interest: ApplicationInterest | null) {

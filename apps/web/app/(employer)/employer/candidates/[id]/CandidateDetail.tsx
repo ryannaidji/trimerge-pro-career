@@ -3,6 +3,7 @@
 // Candidate page (Indeed-style): back link with "2 of 20" and previous / next, header with the
 // candidate and the job, tabs (Resume shown in the page, Application, Profile) and a side column with
 // the hiring stage, the private mark, contact details and the candidate's other applications.
+// The side column also shows the advisory AI match (score, summary, skills) when the applicant was scored.
 // Data: GET /api/v1/applications/employer/:id. Author: Ryan Naidji
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,13 +13,19 @@ import { openProtectedFile } from "@/app/util/files";
 import {
   InterestButtons, Item, ListContext, STAGES, Stage, fmtDate, readList, saveMark, stageLabel,
 } from "../candidateShared";
+import { AiScoreBadge, AiSkills, RECOMMENDATION_LABELS } from "../AiRanking";
 
 type Other = { id: string; status: Stage; createdAt: string; job: { id: string; title: string; location: string } | null };
 type Tab = "resume" | "application" | "profile";
+type AiMatch = {
+  score: number; recommendation: string; confidenceLevel: string; summary: string; strengths: string[]; concerns: string[];
+  requiredSkillsMatched: string[]; requiredSkillsMissing: string[]; model: string; evaluatedAt: string;
+};
 
 export default function CandidateDetail({ id }: { id: string }) {
   const [item, setItem] = useState<Item | null>(null);
   const [others, setOthers] = useState<Other[]>([]);
+  const [aiMatch, setAiMatch] = useState<AiMatch | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("resume");
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -33,7 +40,7 @@ export default function CandidateDetail({ id }: { id: string }) {
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(r.status === 404 ? "This application does not exist or is not one of your jobs." : d?.message || "Could not load the candidate");
-        if (alive) { setItem(d.application); setOthers(d.otherApplications ?? []); setError(null); }
+        if (alive) { setItem(d.application); setOthers(d.otherApplications ?? []); setAiMatch(d.aiMatch ?? null); setError(null); }
       })
       .catch((e) => { if (alive) setError(e instanceof Error ? e.message : "Could not load the candidate"); });
     return () => { alive = false; };
@@ -198,6 +205,24 @@ export default function CandidateDetail({ id }: { id: string }) {
               <InterestButtons item={item} onMark={(v) => void mark(v)} />
             </div>
           </div>
+
+          {aiMatch && (
+            <div className="emp-card cd-box" aria-label="AI match">
+              <h2>AI match</h2>
+              <div><AiScoreBadge score={aiMatch.score} label={RECOMMENDATION_LABELS[aiMatch.recommendation]} /></div>
+              {aiMatch.summary && <p style={{ margin: 0 }}>{aiMatch.summary}</p>}
+              <AiSkills matched={aiMatch.requiredSkillsMatched} missing={aiMatch.requiredSkillsMissing} />
+              {aiMatch.strengths.length > 0 && (
+                <div><span className="emp-field-label">Strengths</span><ul className="cd-ai-list">{aiMatch.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>
+              )}
+              {aiMatch.concerns.length > 0 && (
+                <div><span className="emp-field-label">To check</span><ul className="cd-ai-list">{aiMatch.concerns.map((s) => <li key={s}>{s}</li>)}</ul></div>
+              )}
+              <p className="emp-muted" style={{ margin: 0, fontSize: "0.8rem" }}>
+                Advisory only · confidence {aiMatch.confidenceLevel.toLowerCase()} · {aiMatch.model} · {fmtDate(aiMatch.evaluatedAt)}
+              </p>
+            </div>
+          )}
 
           <div className="emp-card cd-box">
             <h2>Contact</h2>

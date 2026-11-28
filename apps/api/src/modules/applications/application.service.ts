@@ -14,6 +14,7 @@ import { storeFile, StoredFile } from '../../lib/storage';
 import { aiMatchService, isAiMatchingAvailable } from '../ai-matching/ai-match.service';
 import { CandidateProfileModel } from '../candidates/candidate.model';
 import { AiMatchEvaluationModel } from '../ai-matching/ai-match.model';
+import { enqueueAiEvaluations } from '../ai-matching/ai-ranking.service';
 import { extractResumeText } from '../resumes/resume-parser.service';
 import { formatApplication, formatJob } from '../../utils/response-formatters';
 
@@ -292,15 +293,10 @@ export const applicationService = {
     aiMatchStatus: 'NOT_STARTED',
   });
 
-  let aiEvaluation = null;
-
-  try {
-    aiEvaluation = await aiMatchService.evaluateApplication(
-      application._id.toString()
-    );
-  } catch (error) {
-    console.error('Failed to evaluate application with AI:', error);
-  }
+  // AI scoring runs in the background (never blocks the candidate), and only when a recruiter
+  // starts it from Candidates › AI ranking, or on apply if AI_MATCHING_ON_APPLY=true.
+  const aiEvaluation = null;
+  if (process.env.AI_MATCHING_ON_APPLY === 'true') enqueueAiEvaluations([application._id.toString()]);
 
   try {
     const employer = await UserModel.findById(job.employerId);
@@ -435,13 +431,8 @@ export const applicationService = {
       aiMatchStatus: 'NOT_STARTED',
     });
 
-    let aiEvaluation = null;
-
-    try {
-      aiEvaluation = await aiMatchService.evaluateApplication(application._id.toString());
-    } catch (error) {
-      console.error('Failed to evaluate application with AI:', error);
-    }
+    const aiEvaluation = null;
+    if (process.env.AI_MATCHING_ON_APPLY === 'true') enqueueAiEvaluations([application._id.toString()]);
 
     try {
       const employer = await UserModel.findById(job.employerId);

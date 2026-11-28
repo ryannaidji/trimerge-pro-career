@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- AI ranking of a job's applicants (Gerri request #2, "top 5-10 resumes with AI"): new **Candidates › AI ranking** tab with Top 5 / 10 / 20 / 50, advisory % match, recruiter summary, required skills met / missing, progress counts and a "Score applicants" button; "Sort by: AI match" and a score badge in Manage candidates; an "AI match" box on the candidate page. API `GET` / `POST /api/v1/applications/employer/ai-ranking`. See `docs/ai.md`.
+- Swappable LLM for AI matching (`apps/api/src/modules/ai-matching/llm-client.ts`): `LLM_PROVIDER` = `groq` (free tier, default for tests) | `ollama` | `openrouter` | `openai` | `anthropic` (Claude, structured outputs) | `custom`, with `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `LLM_MIN_INTERVAL_MS`.
+- AI ranking tests with an in-memory database and a mocked LLM (no real API call).
 - Candidate page like Indeed (`/employer/candidates/<applicationId>`): back link with "2 of 20" and previous / next, header with job and contact buttons, Resume (PDF shown in the page) / Application / Profile tabs, side column with hiring stage, private mark, contact and other applications; notifications open it directly. API `GET /api/v1/applications/employer/:id`.
 - Employer accounts by invitation (`docs/employer-invitations.md`): admins invite TriMerge recruiters from a new "Recruiter invitations" tab in `/admin` (email sent, link also shown); the recruiter sets name and password on `/accept-invite` and lands in the employer portal. API `POST/GET/DELETE /api/v1/invitations`, `POST /api/v1/invitations/lookup`, `POST /api/v1/invitations/accept`; `WEB_APP_URL` setting.
 - Employer Candidates page (portal phase 3, Indeed-style): job selector, hiring-stage tabs with counts, search, sort, private ✓ / ? / ✗ marks with a filter, candidate rows with role, experience, skills and activity, and a side panel with contact details, status, files and cover letter.
@@ -100,6 +103,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The web app falls back to the local API instead of the production API when `NEXT_PUBLIC_API_URL` is missing.
 
 ### Changed
+- AI matching is now opt-in (`AI_MATCHING_ENABLED` defaults to `false`) and runs in a background queue, one call at a time; applying no longer waits for the AI. Scoring on apply only with `AI_MATCHING_ON_APPLY=true`.
 - Public sign-up is for candidates only: the "Hiring (employer)" option, the employer company-detail steps (`/recruiter-information/*`, `POST /onboarding/recruiter/step-2|3`) and "Post a Position" sign-up links are removed; the For Employers page offers recruiter login and access requests. Public job postings show "TriMerge" as the company.
 - Demo seed, workflow checks and browser tests create the employer through an invitation; browser tests share one admin session for 10 minutes.
 - TriMerge is the only company on the platform: the employer Company profile page, its account-menu and Tools links are removed (`/employer-dashboard?tab=company` now goes to `/employer`); demo and test employers use "TriMerge" as company name; the job-post page no longer shows a company name.

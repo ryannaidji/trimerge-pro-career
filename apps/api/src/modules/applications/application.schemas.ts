@@ -23,12 +23,19 @@ export const employerPipelineQuerySchema = z.object({
   status: z.enum(APPLICATION_STATUSES).optional(),
   interest: z.enum([...APPLICATION_INTERESTS, 'NONE']).optional(),
   search: z.string().trim().max(100).optional(),
-  sort: z.enum(['newest', 'oldest']).default('newest'),
+  sort: z.enum(['newest', 'oldest', 'ai']).default('newest'),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const findCandidatesQuerySchema = z.object({ jobId: objectId });
+
+// AI ranking of a job's applicants (Gerri request #2)
+export const aiRankingQuerySchema = z.object({
+  jobId: objectId,
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+export const startAiRankingSchema = z.object({ jobId: objectId });
 
 // null clears the mark
 export const updateApplicationInterestSchema = z.object({
