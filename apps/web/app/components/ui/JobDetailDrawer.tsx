@@ -2,6 +2,7 @@
 
 import { X, MapPin, Briefcase, Calendar, DollarSign, Building2 } from 'lucide-react';
 import { departmentLabel } from '@/app/util/departments';
+import { HIRING_TIMEFRAME_OPTIONS, JOB_TYPE_OPTIONS, LOCATION_TYPE_OPTIONS, formatPay, labelOf } from '@/app/util/jobPostOptions';
 
 interface Job {
   // support both server _id and client id
@@ -27,6 +28,21 @@ interface Job {
   skills?: string[];
   benefits?: string[];
   applicationQuestions?: string[];
+  // Job-post wizard fields
+  locationType?: string;
+  usCitizenRequired?: boolean;
+  numberOfHires?: number;
+  hiringTimeframe?: string;
+  payDisplay?: string;
+  payRate?: string;
+  applicationSettings?: {
+    method?: 'PLATFORM' | 'EMAIL';
+    email?: string;
+    resume?: 'REQUIRED' | 'OPTIONAL';
+    accommodationsContact?: string;
+    fairChance?: boolean;
+    backgroundCheck?: boolean;
+  };
   createdAt?: string;
   updatedAt?: string;
   company?: { name?: string; logoUrl?: string } | null;
@@ -100,7 +116,13 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
   const hourlyComp = (job.hourlyMin || job.hourlyMax)
     ? `$${(job.hourlyMin ?? 0).toLocaleString()}–$${(job.hourlyMax ?? 0).toLocaleString()} per hour`
     : null;
+  const wizardPay = job.payDisplay
+    ? formatPay(job.payDisplay, job.salaryMin != null ? String(job.salaryMin) : '', job.salaryMax != null ? String(job.salaryMax) : '', job.payRate ?? 'YEAR')
+    : '';
+  const settings = job.applicationSettings ?? {};
+  const applyByEmail = settings.method === 'EMAIL' && !!settings.email;
   const salaryDisplay: string | undefined =
+    (wizardPay || undefined) ??
     job.salary ??
     (job.salaryType === 'HOURLY' ? (hourlyComp ?? undefined) :
      job.salaryType === 'BOTH' ? ([annualComp, hourlyComp].filter(Boolean).join(' / ') || undefined) :
@@ -196,6 +218,42 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{salaryDisplay}</span>
             </div>
           )}
+          {job.locationType && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Building2 size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Work Location</span>
+              <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(LOCATION_TYPE_OPTIONS, job.locationType)}</span>
+            </div>
+          )}
+          {job.employmentType && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Briefcase size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Job Type</span>
+              <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(JOB_TYPE_OPTIONS, job.employmentType)}</span>
+            </div>
+          )}
+          {job.numberOfHires != null && job.numberOfHires > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Briefcase size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Openings</span>
+              <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{job.numberOfHires}</span>
+            </div>
+          )}
+          {job.hiringTimeframe && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Calendar size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Hiring Timeline</span>
+              <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(HIRING_TIMEFRAME_OPTIONS, job.hiringTimeframe)}</span>
+            </div>
+          )}
+          {(job.usCitizenRequired || settings.backgroundCheck || settings.fairChance || settings.resume === 'REQUIRED') && (
+            <ul aria-label="Requirements" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, listStyle: 'none', margin: 0, padding: 0 }}>
+              {job.usCitizenRequired && <li style={{ padding: '4px 12px', borderRadius: 999, background: '#fef3c7', color: '#92400e', fontWeight: 700, fontSize: 12 }}>U.S. citizenship required</li>}
+              {settings.backgroundCheck && <li style={{ padding: '4px 12px', borderRadius: 999, background: '#f1f5f9', color: '#334155', fontWeight: 600, fontSize: 12 }}>Background check required</li>}
+              {settings.resume === 'REQUIRED' && <li style={{ padding: '4px 12px', borderRadius: 999, background: '#f1f5f9', color: '#334155', fontWeight: 600, fontSize: 12 }}>Resume required</li>}
+              {settings.fairChance && <li style={{ padding: '4px 12px', borderRadius: 999, background: '#ecfdf5', color: '#065f46', fontWeight: 600, fontSize: 12 }}>Fair chance employer</li>}
+            </ul>
+          )}
           {job.workArrangement && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Building2 size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
@@ -220,6 +278,12 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
               {applied ? (
                 <span style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: '0.88rem' }}>Applied</span>
+              ) : applyByEmail ? (
+                // The employer chose to receive applications by email in the job-post settings
+                <a href={`mailto:${settings.email}?subject=${encodeURIComponent(`Application: ${job.title ?? ''}`)}`}
+                  style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: 'linear-gradient(135deg, #1d4ed8, #2563EB)', color: 'white', fontWeight: 600, fontSize: '0.88rem', textDecoration: 'none' }}>
+                  Apply by email
+                </a>
               ) : (
               <button
                 // Applying requires a candidate account (#19): visitors sign in first instead of
@@ -288,6 +352,12 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
               ))}
             </div>
           </div>
+        )}
+
+        {settings.accommodationsContact && (
+          <p style={{ marginBottom: 24, fontSize: '0.88rem', color: '#334155' }}>
+            <strong>Accommodation requests:</strong> {settings.accommodationsContact}
+          </p>
         )}
 
         {Array.isArray(job.benefits) && job.benefits.length > 0 && (() => {

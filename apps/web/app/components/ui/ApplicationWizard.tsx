@@ -31,6 +31,9 @@ interface Job {
   department?: string;
   location?: string;
   applicationQuestions?: string[];
+  screeningQuestions?: string[];
+  usCitizenRequired?: boolean;
+  applicationSettings?: { resume?: 'REQUIRED' | 'OPTIONAL' };
 }
 
 interface Props {
@@ -104,11 +107,17 @@ export function ApplicationWizard({ job, onClose }: Props) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const setAns = (id: string, val: string) => setAnswers(prev => ({ ...prev, [id]: val }));
 
-  const questions = Array.isArray(job.applicationQuestions) ? job.applicationQuestions : [];
+  const questions = Array.isArray(job.screeningQuestions) && job.screeningQuestions.length > 0
+    ? job.screeningQuestions
+    : Array.isArray(job.applicationQuestions) ? job.applicationQuestions : [];
+  // Jobs posted before the resume setting existed keep requiring a resume
+  const resumeRequired = job.applicationSettings?.resume !== 'OPTIONAL';
+  // Required by the employer: the candidate must confirm U.S. citizenship
+  const [isUsCitizen, setIsUsCitizen] = useState<'' | 'yes' | 'no'>('');
 
   const handleNext = () => {
     setStepError(null);
-    if (step === 0 && !resumeFile) {
+    if (step === 0 && resumeRequired && !resumeFile) {
       setStepError('Please upload your resume to continue.');
       return;
     }
@@ -119,6 +128,16 @@ export function ApplicationWizard({ job, onClose }: Props) {
       }
       if (coverType === 'text' && !coverText.trim()) {
         setStepError('Please write your cover letter or upload a PDF.');
+        return;
+      }
+    }
+    if (step === 2 && job.usCitizenRequired) {
+      if (!isUsCitizen) {
+        setStepError('Please answer whether you are a U.S. citizen.');
+        return;
+      }
+      if (isUsCitizen === 'no') {
+        setStepError('This position requires U.S. citizenship, so you cannot apply to it.');
         return;
       }
     }
@@ -134,6 +153,7 @@ export function ApplicationWizard({ job, onClose }: Props) {
       await apply({
         jobId,
         resumeFile,
+        ...(job.usCitizenRequired && { isUsCitizen: isUsCitizen === 'yes' }),
         ...(coverType === 'file' ? { file: coverFile } : { coverLetter: coverText.trim() }),
         answers: Object.keys(answers).length > 0 ? answers : undefined,
       });
@@ -283,7 +303,7 @@ export function ApplicationWizard({ job, onClose }: Props) {
             <div style={{ background: 'white', borderRadius: '20px', padding: '2rem 2.5rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
               <p style={{ margin: '0 0 0.3rem', fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Step 1 of 4</p>
               <h2 style={{ margin: '0 0 0.4rem', fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Upload your resume</h2>
-              <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.65 }}>PDF, DOC, or DOCX format. This document will be shared with the employer.</p>
+              <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.65 }}>PDF, DOC, or DOCX format. This document will be shared with the employer.{!resumeRequired && ' Optional for this job.'}</p>
               <Dropzone label="Resume" file={resumeFile} onFile={setResumeFile} accept=".pdf,.doc,.docx" hint="PDF, DOC, DOCX" />
             </div>
           )}
@@ -318,6 +338,21 @@ export function ApplicationWizard({ job, onClose }: Props) {
               <h2 style={{ margin: '0 0 0.4rem', fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Application questions</h2>
               <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.65 }}>Please answer all questions as accurately as possible. Voluntary questions will not affect your application.</p>
 
+              {job.usCitizenRequired && (
+                <fieldset style={{ margin: '0 0 1rem', padding: '1rem 1.25rem', borderRadius: '14px', border: '1px solid #fde68a', background: '#fffbeb' }}>
+                  <legend style={{ padding: '0 0.4rem', fontWeight: 700, color: '#92400e', fontSize: '0.8rem' }}>Required by the employer</legend>
+                  <p style={{ margin: '0 0 0.6rem', fontWeight: 600, color: '#0f172a' }}>Are you a U.S. citizen? *</p>
+                  <div style={{ display: 'flex', gap: '1.5rem' }}>
+                    {(['yes', 'no'] as const).map((v) => (
+                      <label key={v} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
+                        <input type="radio" name="us-citizen" checked={isUsCitizen === v} onChange={() => setIsUsCitizen(v)} style={{ width: 18, height: 18, accentColor: '#1d4ed8' }} />
+                        {v === 'yes' ? 'Yes' : 'No'}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
               {questions.length > 0 ? (
                 <div style={{ display: 'grid', gap: '1rem' }}>
                   {questions.map(qId => renderQuestion(qId))}
@@ -344,7 +379,7 @@ export function ApplicationWizard({ job, onClose }: Props) {
                 <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Resume</p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                   <FileText size={18} color="#1d4ed8" />
-                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{resumeFile?.name}</span>
+                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{resumeFile?.name ?? 'No resume attached'}</span>
                 </div>
               </div>
 

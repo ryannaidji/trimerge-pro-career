@@ -140,6 +140,28 @@ export const applicationService = {
     throw new AppError('Job is not open for applications', 400);
   }
 
+  // Requirements set by the employer in the job-post wizard
+  if (job.applicationSettings?.method === 'EMAIL') {
+    throw new AppError('This employer receives applications by email', 400);
+  }
+  if (job.usCitizenRequired) {
+    if (input.isUsCitizen === undefined) {
+      throw new AppError('Please confirm whether you are a U.S. citizen', 400);
+    }
+    if (!input.isUsCitizen) {
+      throw new AppError('This position requires U.S. citizenship', 403);
+    }
+  }
+  if (job.applicationSettings?.resume === 'REQUIRED' && !resumeFile) {
+    const hasProfileResume = await CandidateProfileModel.exists({
+      userId: candidateId,
+      resumeUrl: { $exists: true, $nin: [null, ''] },
+    });
+    if (!hasProfileResume) {
+      throw new AppError('A resume is required for this job', 400);
+    }
+  }
+
   const existing = await ApplicationModel.findOne({
     jobId: input.jobId,
     candidateId,
@@ -244,6 +266,8 @@ export const applicationService = {
     candidateId,
     coverLetter: finalCoverLetter,
     status: 'PENDING',
+
+    isUsCitizen: job.usCitizenRequired ? input.isUsCitizen : undefined,
 
     // Resume
     resumeFileUrl,

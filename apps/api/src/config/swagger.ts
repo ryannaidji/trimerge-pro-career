@@ -1,4 +1,5 @@
 import swaggerJsdoc from 'swagger-jsdoc';
+import path from 'path';
 
 export const swaggerSpec = swaggerJsdoc({
   definition: {
@@ -29,5 +30,6 @@ export const swaggerSpec = swaggerJsdoc({
       },
     },
   },
-  apis: ['./src/modules/**/*.ts'],
+  // Resolved from this file so it works from src (ts-node) and dist (compiled JS, Docker)
+  apis: [path.join(__dirname, '../modules/**/*.{ts,js}')],
 });
