@@ -5,6 +5,7 @@ import { UserModel } from '../users/user.model';
 import { JobModel } from '../jobs/job.model';
 import { ApplicationModel } from './application.model';
 import { CreateApplicationInput, UpdateApplicationStatusInput } from './application.schemas';
+import { APPLICATION_STATUS_LABELS } from './application.constants';
 import {
   sendApplicationStatusUpdatedEmail,
   sendNewApplicationNotificationEmail,
@@ -782,7 +783,8 @@ export const applicationService = {
         await sendApplicationStatusUpdatedEmail({
           to: candidate.email,
           jobTitle: job.title,
-          status: input.status,
+          // Readable stage name (e.g. "Interviewing") instead of the internal code
+          status: APPLICATION_STATUS_LABELS[input.status] ?? input.status,
         });
       }
     } catch (error) {

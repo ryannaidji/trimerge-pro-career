@@ -323,8 +323,11 @@ export const dashboardService = {
       throw new AppError('Forbidden', 403);
     }
 
-    const candidateProfiles = await CandidateProfileModel.find({})
-      .populate('userId', '_id email profile accountType isVerified status')
+    // Same privacy rules as talent search (#41, #60): only candidates who chose to be visible to
+    // employers, and only the data needed to shortlist (no email, phone or resume text).
+    const candidateProfiles = await CandidateProfileModel.find({ searchable: { $ne: false } })
+      .select('userId skills jobTitleOrDesiredRole headline location yearsOfExperience professionalSummary bio')
+      .populate('userId', '_id profile accountType status')
       .sort({ updatedAt: -1 });
 
     const jobSkills = uniqueNormalizedSkills(job.skills || []);
@@ -334,7 +337,7 @@ export const dashboardService = {
       .map((profile: any) => {
         const userDoc = profile.userId;
 
-        if (!userDoc || userDoc.accountType !== 'TALENT') {
+        if (!userDoc || userDoc.accountType !== 'TALENT' || (userDoc.status && userDoc.status !== 'ACTIVE')) {
           return null;
         }
 
@@ -354,12 +357,15 @@ export const dashboardService = {
         return {
           candidate: {
             id: userDoc._id,
-            email: userDoc.email,
-            profile: userDoc.profile,
-            isVerified: userDoc.isVerified,
-            status: userDoc.status,
+            name: [userDoc.profile?.firstName, userDoc.profile?.lastName].filter(Boolean).join(' '),
           },
-          candidateProfile: profile,
+          candidateProfile: {
+            jobTitleOrDesiredRole: profile.jobTitleOrDesiredRole,
+            headline: profile.headline,
+            location: profile.location,
+            yearsOfExperience: profile.yearsOfExperience,
+            skills: profile.skills,
+          },
           matchScore,
           matchedSkills,
           missingSkills,

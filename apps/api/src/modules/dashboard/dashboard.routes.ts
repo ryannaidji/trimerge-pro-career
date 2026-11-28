@@ -95,7 +95,7 @@ router.get(
  *         name: status
  *         schema:
  *           type: string
- *           enum: [PENDING, REVIEWED, SHORTLISTED, REJECTED, HIRED]
+ *           enum: [PENDING, REVIEWED, SHORTLISTED, INTERVIEWING, REJECTED, HIRED]
  *       - in: query
  *         name: jobId
  *         schema:

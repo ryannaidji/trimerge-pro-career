@@ -68,3 +68,7 @@ without a resume setting still require a resume in the application wizard, as be
 - Screening-question answers are sent by the application wizard but not yet stored by the API
   (this was already the case before this change).
 - "Application updates" is stored but no notification email uses it yet.
+
+## Where the wizard opens
+
+The wizard is a page inside the employer portal, so the side menu and top bar stay visible (Indeed pattern): `/employer/jobs/new` creates a post (template or brand new), `/employer/jobs/<id>/edit` edits a job or finishes a draft. Pages: `app/(employer)/employer/jobs/JobPostPage.tsx`. Exit (save as draft or discard) and save both return to `/employer/jobs`.

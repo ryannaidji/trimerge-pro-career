@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { APPLICATION_INTERESTS, APPLICATION_STATUSES } from './application.constants';
 
 export const createApplicationSchema = z.object({
   jobId: z.string().min(1),
@@ -11,8 +12,29 @@ export const createApplicationSchema = z.object({
 });
 
 export const updateApplicationStatusSchema = z.object({
-  status: z.enum(['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED']),
+  status: z.enum(APPLICATION_STATUSES),
 });
 
+// Employer portal "Candidates" (phase 3)
+const objectId = z.string().trim().regex(/^[a-f0-9]{24}$/i, 'Invalid id');
+
+export const employerPipelineQuerySchema = z.object({
+  jobId: objectId.optional(),
+  status: z.enum(APPLICATION_STATUSES).optional(),
+  interest: z.enum([...APPLICATION_INTERESTS, 'NONE']).optional(),
+  search: z.string().trim().max(100).optional(),
+  sort: z.enum(['newest', 'oldest']).default('newest'),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const findCandidatesQuerySchema = z.object({ jobId: objectId });
+
+// null clears the mark
+export const updateApplicationInterestSchema = z.object({
+  interest: z.enum(APPLICATION_INTERESTS).nullable(),
+});
+
+export type EmployerPipelineQuery = z.infer<typeof employerPipelineQuerySchema>;
 export type CreateApplicationInput = z.infer<typeof createApplicationSchema>;
 export type UpdateApplicationStatusInput = z.infer<typeof updateApplicationStatusSchema>;

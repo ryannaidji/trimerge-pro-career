@@ -206,6 +206,25 @@ test('employer: help assistant starts in Employer mode (#81)', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Post jobs' })).toBeVisible();
 });
 
+test('employer portal top bar: Help, Notifications, account and Ask TriMerge', async ({ page }) => {
+  await signIn(page, 'employer');
+  await page.goto('/employer');
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Contact TriMerge support/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(page.getByRole('link', { name: 'See all candidates' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Account menu/ }).click();
+  await expect(page.getByRole('link', { name: 'Company profile' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // The floating launcher is hidden in the portal; the top bar button opens the assistant in Employer mode
+  await page.getByRole('button', { name: 'Ask TriMerge' }).click();
+  await expect(page.getByRole('button', { name: 'Post jobs' })).toBeVisible();
+  await page.waitForTimeout(600); // let the panel's fade-in finish before measuring contrast
+  await expectAccessible(page);
+});
+
 test('navbar on Browse Jobs keeps employer and visitor navigation (#74)', async ({ page }) => {
   await page.goto('/browse-jobs');
   await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
@@ -221,7 +240,7 @@ const publicJobs = async (search: string) => (await api(`/api/v1/public/jobs?pag
 // Job-post wizard (one question per screen): open "Create new" and start a brand new post
 async function startNewJobPost(page: Page, title: string) {
   await page.goto('/employer/jobs/new');
-  const wizard = page.getByRole('dialog', { name: 'Post a job' });
+  const wizard = page.getByRole('region', { name: 'Job post form' });
   await wizard.getByText('Create a brand new post').click();
   await wizard.getByRole('button', { name: 'Continue →' }).click();
   await wizard.getByLabel('Job title *').fill(title);
@@ -231,7 +250,7 @@ async function startNewJobPost(page: Page, title: string) {
 // Answer each required question that is still empty and continue until the screen whose heading
 // starts with `stopAt` (default: the Review screen)
 async function advanceWizard(page: Page, stopAt = 'Review') {
-  const wizard = page.getByRole('dialog', { name: 'Post a job' });
+  const wizard = page.getByRole('region', { name: 'Job post form' });
   const pick = async (group: string, index = 0) => {
     if (!(await wizard.locator(`input[name="${group}"]:checked`).count())) await wizard.locator(`input[name="${group}"]`).nth(index).check();
   };
@@ -306,11 +325,12 @@ test('new candidate: unfinished onboarding returns to onboarding and blocks appl
 test('employer: editing a job keeps the city (#89)', async ({ page }) => {
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
-  const row = page.getByRole('row').filter({ hasText: cityJob });
+  // Desktop and mobile runs can share the account, so the same job may be listed twice
+  const row = page.getByRole('row').filter({ hasText: cityJob }).first();
   await row.getByTitle('Edit job').click();
   const wizard = await advanceWizard(page);
   await wizard.getByRole('button', { name: /Save changes/ }).click();
-  await expect(page.getByRole('button', { name: 'Post a Job' })).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/employer\/jobs$/, { timeout: 20_000 });
   await expect.poll(async () => (await publicJobs(cityJob))[0]?.location).toBe('Tallahassee, Florida, United States');
 });
 
@@ -337,7 +357,7 @@ test('employer: jobs table filters, counts and private tags (portal phase 2)', a
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
   const row = page.getByRole('row').filter({ hasText: jobTitle });
-  await expect(row.getByRole('link', { name: /1\s*All/ })).toBeVisible({ timeout: 20_000 }); // the candidate applied
+  await expect(row.getByRole('link', { name: /^1\s*All$/ })).toBeVisible({ timeout: 20_000 }); // the candidate applied
   await row.getByRole('button', { name: `More actions for ${jobTitle}` }).click();
   await page.getByRole('button', { name: 'Manage tags' }).click();
   const tag = `Grants ${test.info().project.name}`;
@@ -535,14 +555,40 @@ test('session: an expired access token is refreshed automatically (#55)', async 
 test('employer: review an applicant and shortlist them (#47, #48)', async ({ page }) => {
   await signIn(page, 'employer');
   await page.goto('/employer');
-  await expect(page.getByText('Applications', { exact: true }).first()).toBeVisible(); // overview (#54)
   await page.getByRole('link', { name: 'Candidates' }).first().click();
-  await page.getByRole('button', { name: new RegExp(jobTitle) }).first().click();
-  await expect(page.getByRole('heading', { level: 2, name: candidate.name })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Interested in this role.')).toBeVisible();
-  await page.getByLabel('Application status').selectOption('SHORTLISTED');
+  await page.getByLabel('Job', { exact: true }).selectOption({ label: `${jobTitle} (Orlando, FL)` });
+  await page.getByRole('button', { name: candidate.name, exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByRole('heading', { level: 2, name: candidate.name })).toBeVisible({ timeout: 20_000 });
+  await expect(drawer.getByText('Interested in this role.')).toBeVisible();
+  await drawer.getByLabel('Application status').selectOption('SHORTLISTED');
   await expect(page.getByText(/is now "Shortlisted"/)).toBeVisible();
   await expectAccessible(page);
+});
+
+test('employer: hiring stages, private marks and find candidates (portal phase 3)', async ({ page }) => {
+  await signIn(page, 'employer');
+  await page.goto('/employer/candidates');
+  // Stage tabs show counts; the candidate is found by search
+  await expect(page.getByRole('group', { name: 'Hiring stage' }).getByRole('button', { name: /^All \d+$/ })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Search candidates').fill(candidate.name);
+  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  // Private mark: ✓ toggles on, and the "Shortlist (✓)" filter keeps the candidate
+  const yes = page.getByRole('button', { name: `Shortlist: ${candidate.name}` }).first();
+  if ((await yes.getAttribute('aria-pressed')) !== 'true') await yes.click();
+  await expect(yes).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Filter by your mark').selectOption('YES');
+  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(page);
+  // Find candidates for another job that needs Excel: the candidate applied elsewhere and fits
+  await page.goto('/employer/candidates?tab=find');
+  await page.getByLabel('Job', { exact: true }).selectOption({ label: `${closeJob} (Miami, Florida, United States)` });
+  await expect(page.getByRole('heading', { name: `Matched candidates for ${closeJob}` })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(page);
+  // The candidate never sees the employer's mark
+  const mine = await api('/api/v1/applications/my-applications', { token: sessions.candidate.accessToken });
+  expect(JSON.stringify(mine.data)).not.toContain('"interest"');
 });
 
 test('employer: upload a company logo (#53)', async ({ page }) => {

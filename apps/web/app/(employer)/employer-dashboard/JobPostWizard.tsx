@@ -6,7 +6,6 @@
 // Author: Ryan Naidji
 
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { RichTextArea } from '@/app/components/ui/RichTextArea';
 import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
@@ -399,14 +398,15 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
 
   const wide = step === 9 || step === 10 || step === REVIEW;
 
-  return createPortal(
-    <div className="jc-modal" role="dialog" aria-modal="true" aria-label="Post a job" style={{ position: 'fixed', inset: 0, background: 'white', zIndex: 2000, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Top bar */}
-      <div className="jc-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 2.5rem', borderBottom: '1px solid rgba(148,163,184,0.12)', flexShrink: 0 }}>
+  // Rendered inside the employer portal page (side menu and top bar stay visible), like Indeed's "Create a job post"
+  return (
+    <section className="jc-page" aria-label="Job post form">
+      {/* Title row */}
+      <div className="jc-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.75rem', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
         <div>
           <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{companyName}</p>
-          <h1 style={{ margin: '0.1rem 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
-            {editingJob ? (form.status === 'DRAFT' ? 'Edit Draft' : 'Edit Job') : 'Post a Job'}
+          <h1 style={{ margin: '0.1rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>
+            {editingJob ? (form.status === 'DRAFT' ? 'Finish your job post' : 'Edit job post') : 'Create a job post'}
           </h1>
         </div>
         <button type="button" onClick={() => setShowExitConfirm(true)} style={{ ...ghostBtn, display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
@@ -415,7 +415,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       </div>
 
       {/* Progress */}
-      <div style={{ padding: '0.75rem 2.5rem', borderBottom: '1px solid rgba(148,163,184,0.1)', flexShrink: 0 }}>
+      <div style={{ padding: '0.75rem 1.75rem', borderBottom: '1px solid rgba(148,163,184,0.14)' }}>
         <div style={{ maxWidth: 860, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#475569', marginBottom: '0.4rem' }}>
             <strong style={{ color: '#0f172a' }}>{STEPS[step]}</strong>
@@ -428,7 +428,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       </div>
 
       {/* Step content */}
-      <div className="jc-content" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2.5rem', background: '#f8fafc', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+      <div className="jc-content" style={{ padding: '2rem 1.75rem', background: '#f8fafc', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
         <div style={{ width: '100%', maxWidth: wide ? 900 : 620 }}>
 
           {step === 0 && (
@@ -763,7 +763,8 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       </div>
 
       {/* Footer navigation */}
-      <div className="jc-footer" style={{ display: 'flex', alignItems: 'center', padding: '1rem 2.5rem', borderTop: '1px solid rgba(148,163,184,0.12)', flexShrink: 0, gap: '0.75rem', flexWrap: 'wrap' }}>
+      {/* Sticks to the bottom of the window while the step scrolls */}
+      <div className="jc-footer" style={{ position: 'sticky', bottom: 0, zIndex: 5, background: 'white', display: 'flex', alignItems: 'center', padding: '0.9rem 1.75rem', borderTop: '1px solid rgba(148,163,184,0.18)', gap: '0.75rem', flexWrap: 'wrap', borderRadius: '0 0 14px 14px' }}>
         <span role="alert" style={{ color: '#b91c1c', fontWeight: 600, fontSize: '0.85rem', flex: 1 }}>{stepError || saveError || ''}</span>
         {step > firstStep && <button type="button" onClick={back} style={ghostBtn}>← Back</button>}
         {step < REVIEW
@@ -775,7 +776,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
 
       {/* Preview */}
       {showPreview && (
-        <div role="dialog" aria-modal="true" aria-label="Job post preview" style={{ position: 'absolute', inset: 0, background: 'rgba(2,6,23,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, padding: '1rem' }}>
+        <div role="dialog" aria-modal="true" aria-label="Job post preview" style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1rem' }}>
           <div style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(2,6,23,0.22)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 1.5rem', borderBottom: '1px solid #e2e8f0', position: 'sticky', top: 0, background: 'white' }}>
               <div>
@@ -810,7 +811,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
 
       {/* Exit confirmation */}
       {showExitConfirm && (
-        <div role="dialog" aria-modal="true" aria-label="Exit job posting" style={{ position: 'absolute', inset: 0, background: 'rgba(2,6,23,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, padding: '1rem' }}>
+        <div role="dialog" aria-modal="true" aria-label="Exit job posting" style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1rem' }}>
           <div style={{ background: 'white', borderRadius: 20, padding: '2rem', maxWidth: 400, width: '100%' }}>
             <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>{editingJob ? 'Save changes?' : 'Exit job posting?'}</h3>
             <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.6 }}>
@@ -829,7 +830,6 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
           </div>
         </div>
       )}
-    </div>,
-    document.body,
+    </section>
   );
 }

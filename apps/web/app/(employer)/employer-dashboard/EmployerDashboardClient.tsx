@@ -5,7 +5,8 @@ import { fetchLocations } from '@/app/util/locations';
 import { useEffect, useMemo, useState } from 'react';
 import CompanyLogoUploader from '@/app/components/ui/CompanyLogoUploader';
 import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { EmployerPageHeader } from '../employer/EmployerShell';
 import EmployerJobsTable from '../employer/jobs/EmployerJobsTable';
 import { Pencil, Plus } from 'lucide-react';
@@ -14,10 +15,8 @@ import useGetEmployer from '@/hooks/useGetEmployer';
 import { useGetJobs } from '@/hooks/useGetJobs';
 import { useUpdateEmployerProfile } from '@/hooks/useUpdateEmployerProfile';
 import { useUpdateJob } from '@/hooks/useUpdateJob';
-import JobPostWizard, { type WizardJob } from './JobPostWizard';
 import { Select } from '../../components/ui/Select';
 import { COMPANY_INDUSTRY_OPTIONS, COMPANY_SIZE_OPTIONS } from '../../(authentication)/(recruiterAuth)/recruiter-information/step-one/constants';
-import CandidateOverviewClient from '../candidate-overview/CandidateOverviewClient';
 
 type CountryInfo = { country: string; cities?: string[] }
 const FALLBACK_COUNTRIES: CountryInfo[] = [
@@ -25,8 +24,8 @@ const FALLBACK_COUNTRIES: CountryInfo[] = [
   { country: 'United States', cities: ['Austin', 'Miami', 'Remote'] },
 ]
 
-// Each employer portal page shows one view: /employer/jobs, /employer/candidates, /employer/company
-export type EmployerView = 'jobs' | 'applications' | 'company';
+// Each employer portal page shows one view: /employer/jobs or /employer/company (candidates: ../employer/candidates)
+export type EmployerView = 'jobs' | 'company';
 type JobRecord = {
   id?: number | string;
   _id?: string;
@@ -52,12 +51,9 @@ type JobRecord = {
 };
 
 
-export function EmployerDashboard({ view, openWizard = false }: { view: EmployerView; openWizard?: boolean }) {
-  const searchParams = useSearchParams();
+export function EmployerDashboard({ view }: { view: EmployerView }) {
   const router = useRouter();
-  const initialJobId = searchParams.get('jobId') ?? '';
   const activeTab = view;
-  const [selectedJobId, setSelectedJobId] = useState(initialJobId);
   const { state } = useUser();
   const { data: userData, refetch } = useGetEmployer();
   const { fetchJobs } = useGetJobs();
@@ -67,10 +63,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
   const { updateJob, loading: updatingJob, error: updateJobError, setError: setUpdateJobError } = useUpdateJob();
   const [refreshKey, setRefreshKey] = useState(0);
   // ?new=1 (e.g. from Browse Jobs) opens the job-post wizard directly
-  // /employer/jobs/new (Create new) opens the job-post wizard directly; ?new=1 is kept for old links
-  const [showCreateModal, setShowCreateModal] = useState(() => openWizard || searchParams.get('new') === '1');
-  // Job opened in the wizard for editing (null = new post)
-  const [wizardJob, setWizardJob] = useState<WizardJob | null>(null);
   const [countriesData, setCountriesData] = useState<CountryInfo[] | null>(null);
   const [countriesLoading, setCountriesLoading] = useState(false);
   // Edit modal location
@@ -154,17 +146,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
       return true;
     });
   }, [jobs, state.user?.id]);
-
-  useEffect(() => {
-    if (!selectedJobId && employerJobs.length > 0) {
-      setSelectedJobId(String(employerJobs[0].id ?? employerJobs[0]._id ?? ''));
-    }
-  }, [employerJobs, selectedJobId]);
-
-  const selectedJob = useMemo(() => {
-    if (!selectedJobId) return employerJobs[0] ?? null;
-    return employerJobs.find((job) => String(job.id ?? job._id ?? '') === selectedJobId) ?? employerJobs[0] ?? null;
-  }, [employerJobs, selectedJobId]);
 
   useEffect(() => {
     if (!userData) return;
@@ -272,10 +253,9 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
       });
   }, [editLocState, editLocCountry, editingJob, countriesData]);
 
-  // Drafts (and published jobs) reopen in the full wizard
+  // Drafts and published jobs open in the job-post page (/employer/jobs/[id]/edit)
   const openDraftForEdit = (job: JobRecord) => {
-    setWizardJob(job as WizardJob);
-    setShowCreateModal(true);
+    router.push(`/employer/jobs/${encodeURIComponent(String(job.id ?? job._id ?? ''))}/edit`);
   };
 
   const handleEditSave = async (e: React.FormEvent) => {
@@ -364,15 +344,10 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
                 title="Jobs"
                 tabs={[{ href: '/employer/jobs', label: 'All jobs' }, { href: '/employer/jobs/tags', label: 'Tags' }]}
                 action={
-                  <button
-                    type="button"
-                    onClick={() => { setWizardJob(null); setShowCreateModal(true); }}
-                    className="tp-btn-primary"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
+                  <Link href="/employer/jobs/new" className="tp-btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Plus size={14} aria-hidden />
                     Post a Job
-                  </button>
+                  </Link>
                 }
               />
               <EmployerJobsTable
@@ -381,55 +356,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
                 onChanged={() => setRefreshKey((k) => k + 1)}
               />
             </div>
-          )}
-
-          {/* Applications tab */}
-          {activeTab === 'applications' && (
-            <>
-            <EmployerPageHeader title="Candidates" />
-            <div className="am-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(15rem, 18rem) 1fr', gap: '1.25rem', alignItems: 'start' }}>
-              <div style={{ position: 'sticky', top: '1rem' }}>
-                <p style={{ margin: '0 0 0.65rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Select a job</p>
-                <div style={{ display: 'grid', gap: '0.45rem' }}>
-                  {employerJobs.length === 0 ? (
-                    <div style={{ color: '#64748b', fontSize: '0.88rem' }}>No jobs available yet.</div>
-                  ) : employerJobs.map((job, index) => {
-                    const jobId = String(job.id ?? job._id ?? `${index}`);
-                    const isActive = selectedJobId ? selectedJobId === jobId : index === 0;
-                    return (
-                      <button
-                        key={jobId}
-                        type="button"
-                        onClick={() => setSelectedJobId(jobId)}
-                        aria-pressed={isActive}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.75rem 0.9rem',
-                          borderRadius: '10px',
-                          border: isActive ? '1px solid rgba(29,78,216,0.3)' : '1px solid rgba(148,163,184,0.15)',
-                          background: isActive ? 'rgba(29,78,216,0.06)' : 'white',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem' }}>{job.title ?? 'Untitled job'}</div>
-                        <div style={{ marginTop: '0.2rem', color: '#475569', fontSize: '0.78rem' }}>{departmentLabel(job.department) || 'General'} · {job.location ?? 'Remote'}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                {selectedJob ? (
-                  <CandidateOverviewClient jobId={String(selectedJob.id ?? selectedJob._id ?? '')} />
-                ) : (
-                  <div style={{ padding: '2rem', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)', color: '#64748b', fontSize: '0.9rem' }}>
-                    Select a job on the left to load applicants.
-                  </div>
-                )}
-              </div>
-            </div>
-            </>
           )}
 
           {/* Company tab */}
@@ -689,17 +615,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
         </div>
       )}
 
-      {/* Full-screen Post a Job wizard (JobPostWizard.tsx) */}
-      {showCreateModal && typeof document !== 'undefined' && (
-        <JobPostWizard
-          key={wizardJob ? String(wizardJob.id ?? wizardJob._id) : 'new'}
-          companyName={companyName}
-          previousJobs={employerJobs as WizardJob[]}
-          editingJob={wizardJob}
-          onClose={() => { setShowCreateModal(false); setWizardJob(null); if (openWizard) router.push('/employer/jobs'); }}
-          onSaved={() => { setShowCreateModal(false); setWizardJob(null); setRefreshKey((k) => k + 1); if (openWizard) router.push('/employer/jobs'); }}
-        />
-      )}
     </>
   );
 }

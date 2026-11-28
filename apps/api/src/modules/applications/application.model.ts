@@ -1,5 +1,6 @@
 import { Schema, model } from 'mongoose';
 import { ApplicationDocument } from './application.types';
+import { APPLICATION_INTERESTS, APPLICATION_STATUSES } from './application.constants';
 
 const applicationSchema = new Schema<ApplicationDocument>(
   {
@@ -8,9 +9,13 @@ const applicationSchema = new Schema<ApplicationDocument>(
 
     status: {
       type: String,
-      enum: ['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'],
+      enum: [...APPLICATION_STATUSES],
       default: 'PENDING',
     },
+
+    // Employer's private quick mark (✓ / ? / ✗). select: false so candidate responses never include it;
+    // employer queries ask for '+interest'.
+    interest: { type: String, enum: [...APPLICATION_INTERESTS], select: false },
 
     // Candidate's answer when the job requires U.S. citizenship
     isUsCitizen: { type: Boolean },

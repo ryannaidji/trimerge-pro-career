@@ -2,7 +2,7 @@
 
 **Author:** Ryan Naidji
 **Date:** 2026-11-28
-**Status:** Phases 1–2 done (shell, navigation, Home and Jobs); phases 3–5 to do
+**Status:** Phases 1–3 done (shell, navigation, Home, Jobs, Candidates); phases 4–5 to do
 
 ## Source
 
@@ -96,8 +96,9 @@ Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge int
 
 | Route | Content |
 |---|---|
-| `/employer` | Home: welcome, key numbers, recent job activity (4 latest jobs with candidates and "awaiting review" counts), one card per section |
-| `/employer/jobs/new` | "Create new": the job-post wizard, opened directly; closing it returns to `/employer/jobs` |
+| `/employer` | Home: welcome, recent job activity (4 latest jobs with candidates and "awaiting review" counts), one card per section |
+| `/employer/jobs/new` | "Create new": the job-post wizard as a page inside the portal (menus stay visible); Exit or save returns to `/employer/jobs` |
+| `/employer/jobs/<id>/edit` | Edit a job or finish a draft in the same wizard (from Edit / Finish posting in the jobs table) |
 | `/employer/jobs` | Jobs list (former Jobs tab) with the "All jobs" sub-tab |
 | `/employer/candidates` | Applicant manager (former Applications tab); `?jobId=` preselects a job |
 | `/employer/talent-search` | Talent search (#41), same page as `/talent-search` |
@@ -106,7 +107,7 @@ Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge int
 | `/employer/tools` | Cards linking to the job description assistant, talent search, company profile and settings |
 | `/employer/company` | Company profile and logo (former Company tab), also in the account menu |
 
-- Shell: `app/(employer)/employer/EmployerShell.tsx` (dark icon rail that expands to labels, top bar with "Post a job" and the account menu, `EmployerPageHeader` with pill sub-tabs). Styles: `.emp-*` in `app/styles/index.css`. On phones the rail becomes a horizontal bar at the top.
+- Shell: `app/(employer)/employer/EmployerShell.tsx` (dark icon rail that expands to labels, top bar with Help, Notifications (applications awaiting review, badge), the account menu and "Ask TriMerge" (opens the offline help assistant via `openAskTriMerge()`), `EmployerPageHeader` with pill sub-tabs). Styles: `.emp-*` in `app/styles/index.css`. On phones the rail becomes a horizontal bar at the top.
 - The site navbar is hidden on `/employer/*` because the shell has its own top bar.
 - `/employer-dashboard` now redirects: `?tab=applications&jobId=…` → `/employer/candidates?jobId=…`, `?tab=company` → `/employer/company`, `?new=1` → `/employer/jobs/new`, anything else → `/employer`.
 - Employers land on `/employer` after login (`RouteGuards` home page).
@@ -144,3 +145,39 @@ On phones each row becomes a card with the column name above each value; explici
 Home (`/employer`) now gets its "Recent job activity" counts from `my-jobs` (one request instead of one per job).
 
 Tests: `apps/api/tests/employer-jobs-table.test.ts` (query parsing, tag rules), 11 new workflow checks in `scripts/e2e-workflows.mjs` (tags, filters, counts, privacy, rename, delete, access control), Playwright test "jobs table filters, counts and private tags".
+
+## Phase 3: what was built
+
+### Candidates (`/employer/candidates`, `app/(employer)/employer/candidates/CandidatesClient.tsx`)
+
+| Indeed | TriMerge |
+|---|---|
+| Job selector "All open and paused jobs" | "Job" select: All jobs or one job (`?jobId=`) |
+| Tabs: Recruiting Assistant, Find candidates, Manage candidates | Manage candidates, Find candidates (`?tab=find`); no Recruiting Assistant (AI) |
+| Stage tabs with counts: New, Reviewing, Contacting, Interviewing, Rejected, Hired | All, New, Reviewed, Shortlisted, Interviewing, Not selected, Hired, with counts that follow the job, search and mark filters |
+| Sort by apply date, Interest marked, Search candidates | Search (name, email, title, location, skill, job), "Your mark" filter (✓ / ? / ✗ / not marked), sort by apply date |
+| Rows: name, location, applied date, job; work experience; activity ("Awaiting review · for N days"); ✓ ? ✗ | Same, with the candidate's desired role, years of experience and skills (profiles have no structured work history) |
+| Candidate page | Side panel: contact details, application status (emails the candidate), private mark, resume and cover letter files, U.S. citizenship answer, skills, summary, cover letter |
+
+**Interviewing stage:** new application status `INTERVIEWING` between Shortlisted and Hired (API enum, candidate "My applications", emails). Status emails now use readable names ("Interviewing") instead of codes.
+
+**Private marks (✓ / ? / ✗):** `interest` on the application (`YES`, `MAYBE`, `NO`), `select: false` in the model so candidate responses never include it. Setting a mark sends no email.
+
+**Find candidates:** for the selected job, people who applied to the employer's *other* jobs, ranked by skill, title and text overlap (same rules as the dashboard matching, no AI), top 50. Excludes people who already applied to this job, candidates hidden from talent search and inactive accounts. The side panel explains the fit score; "Invite by email" opens a pre-filled email. The jobs table has a "Matches" link per job. This covers the client feedback "when posting a job, recommend people who already applied to other postings that can fit the new job".
+
+**Selected job and tab:** kept in component state and written to the URL with `history.replaceState`. After a direct page load with a query string, `useSearchParams` did not follow later query-only changes (and `router.replace` was reverted), so the URL is not the source of truth.
+
+### API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/applications/employer` | Applications across the employer's jobs: `jobId`, `status`, `interest` (`YES`, `MAYBE`, `NO`, `NONE`), `search`, `sort`, `page`, `limit` (≤50); returns `counts` per stage and the candidate summary |
+| `GET /api/v1/applications/employer/find-candidates?jobId=` | Ranked matches with `match.score`, `match.matchedSkills`, `match.appliedTo` |
+| `PATCH /api/v1/applications/:id/interest` | `{ "interest": "YES" \| "MAYBE" \| "NO" \| null }` |
+| `PATCH /api/v1/applications/:id/status` | Accepts `INTERVIEWING` |
+
+Search runs over at most 5,000 recent applications per request (enough for TriMerge's volume; a text index would be needed beyond that).
+
+**Privacy fix:** `GET /api/v1/dashboard/employer/job/:jobId/candidate-matches` (not used by the website) returned every candidate profile with email and resume text and ignored the talent-search opt-out. It now follows the talent-search rules: visible, active candidates only, and only name, desired role, location, experience and skills.
+
+Tests: 13 workflow checks (pipeline, counts, search, marks, privacy, Interviewing, find candidates, access control, legacy matches privacy) and the Playwright test "hiring stages, private marks and find candidates".
