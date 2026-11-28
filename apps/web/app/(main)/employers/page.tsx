@@ -34,12 +34,9 @@ export default function EmployersPage() {
                   Post opportunities, manage applicants, review candidates, and streamline your recruiting process through one workforce platform built for teams of every size.
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '1.5rem' }}>
-                  <Link href="/join-now?role=recruiter" className="tp-btn-primary">
-                    Post a Position
+                  <Link href="/login" className="tp-btn-primary">
+                    Recruiter login
                     <ArrowRight size={16} />
-                  </Link>
-                  <Link href="/login" className="tp-btn-secondary">
-                    Employer Login
                   </Link>
                 </div>
               </div>
@@ -100,14 +97,14 @@ export default function EmployersPage() {
           <div className="tp-card" style={{ padding: '2rem', textAlign: 'center', background: 'linear-gradient(135deg, rgba(7,23,46,0.98), rgba(29,78,216,0.9))', color: 'white' }}>
             <h2 style={{ margin: 0, fontSize: 'clamp(1.8rem, 3vw, 2.6rem)', letterSpacing: '-0.04em' }}>Ready to start hiring?</h2>
             <p style={{ maxWidth: '38rem', margin: '0.9rem auto 0', color: 'rgba(255,255,255,0.82)', lineHeight: 1.7 }}>
-              Create your employer account to post your first opening, or reach out to our team with questions about pricing and enterprise plans.
+              TriMerge recruiter accounts are created by invitation. Sign in with your account, or contact our team if you need access.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.85rem', marginTop: '1.5rem' }}>
-              <Link href="/join-now?role=recruiter" className="tp-btn-secondary">
-                Post a Position
+              <Link href="/login" className="tp-btn-secondary">
+                Recruiter login
               </Link>
-              <a href="mailto:careers@trimergeconsulting.com" className="tp-btn-ghost" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.2)' }}>
-                Contact Sales
+              <a href="mailto:careers@trimergeconsulting.com?subject=Recruiter%20access" className="tp-btn-ghost" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.2)' }}>
+                Request access
               </a>
             </div>
           </div>

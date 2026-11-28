@@ -13,6 +13,7 @@ import settingsRouter from '../modules/settings/settings.routes';
 import publicJobsRouter from '../modules/jobs/public-jobs.routes';
 import filesRouter from '../modules/files/files.routes';
 import accountRouter from '../modules/account/account.routes';
+import invitationRouter from '../modules/invitations/invitation.routes';
 import { authLimiter } from '../middleware/rate-limit';
 
 const router = Router();
@@ -34,6 +35,8 @@ const sensitiveAuthPaths = [
   '/api/v1/onboarding/register',
   '/api/v1/onboarding/verify-email',
   '/api/v1/onboarding/resend-verification',
+  '/api/v1/invitations/lookup',
+  '/api/v1/invitations/accept',
 ];
 router.post(sensitiveAuthPaths, authLimiter);
 
@@ -47,6 +50,7 @@ router.use('/api/v1/applications', applicationRouter);
 router.use('/api/v1/resumes', resumeRouter);
 router.use('/api/v1/bookmarks', bookmarkRouter);
 router.use('/api/v1/admin', adminRouter);
+router.use('/api/v1/invitations', invitationRouter);
 router.use('/api/v1/dashboard', dashboardRouter);
 router.use('/api/v1/settings', settingsRouter);
 router.use('/api/v1/public/jobs', publicJobsRouter);

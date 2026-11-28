@@ -59,7 +59,7 @@ export default function AskTriMergeAI() {
   const employerActions = [
     state.user?.accountType === 'EMPLOYER'
       ? { href: '/employer/jobs/new', label: 'Post jobs', icon: Briefcase, reply: 'Create a job post here: start from a previous job or a brand new post.' }
-      : { href: '/join-now?role=recruiter', label: 'Post jobs', icon: Briefcase, reply: 'Start here to create an employer account and post a position.' },
+      : { href: '/employers', label: 'Post jobs', icon: Briefcase, reply: 'TriMerge recruiter accounts are created by invitation. Sign in if you have one, or ask careers@trimergeconsulting.com for access.' },
     { href: 'mailto:careers@trimergeconsulting.com', label: 'Hiring help', icon: HelpCircle, reply: 'Our team can help directly, reach out any time.' },
   ]
 

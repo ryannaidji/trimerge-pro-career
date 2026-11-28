@@ -28,7 +28,8 @@ export default async function Page({ searchParams }: Props) {
   const email = params.email || 'your email address'
   const role = (params.role || 'Candidate').toLowerCase()
 
-  const nextPath = role === 'recruiter' ? '/recruiter-information/step-one' : '/personal-information/step-one'
+  // Only candidates verify their email after sign-up (recruiters are invited)
+  const nextPath = role === 'recruiter' ? '/employer' : '/personal-information/step-one'
 
   return (
     <AuthShell

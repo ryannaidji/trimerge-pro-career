@@ -11,7 +11,8 @@ async function withCompany(jobs: any[]) {
   return jobs.map((j) => {
     const plain = typeof j.toJSON === 'function' ? j.toJSON() : j;
     const company = byUser.get(String(j.employerId)) as { companyName?: string; logoUrl?: string } | undefined;
-    return { ...plain, company: company ? { name: company.companyName, logoUrl: company.logoUrl } : null };
+    // TriMerge is the only company on the platform; an older employer profile may still hold a logo
+    return { ...plain, company: { name: 'TriMerge', logoUrl: company?.logoUrl } };
   });
 }
 import { ListJobsQuery } from './job.schemas';

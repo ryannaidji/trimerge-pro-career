@@ -44,7 +44,6 @@ async function upload(path, field, bytes, filename, type, token) {
 
 // Minimal valid files for upload tests
 const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
-const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
 function step(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -78,18 +77,24 @@ const password = 'Str0ng-Passw0rd!';
 const candidateEmail = `candidate.${run}@example.test`;
 const employerEmail = `employer.${run}@example.test`;
 
-// 1. Employer onboarding
-const employerToken = await signUp('Recruiter', employerEmail, password, 'Erin Employer');
-let r = await call('recruiterOnboardingStepTwo', {
-  token: employerToken,
-  body: { companyName: 'Acme Gov Solutions', industry: 'Technology', location: 'Miami, FL', yourRole: 'Recruiter', companySize: '11-50' },
-});
-step('Recruiter: onboarding step 2 (company)', r.status === 200, `status ${r.status}`);
-r = await call('recruiterOnboardingStepThree', {
-  token: employerToken,
-  body: { companyOverview: 'We deliver IT services to public agencies.', benefitsAndOpportunities: 'Health insurance, training.', primaryHiringNeeds: 'Engineers, Analysts' },
-});
-step('Recruiter: onboarding step 3 (profile)', r.status === 200, `status ${r.status}`);
+// 1. Employer account by invitation (TriMerge recruiters; no public employer sign-up, no company details)
+let r = await api('/api/v1/onboarding/register', { method: 'POST', body: { fullName: 'Erin Employer', email: employerEmail, password, confirmPassword: password, role: 'Recruiter', agreeToTerms: true } });
+step('Security: public employer sign-up refused', r.status === 403, `status ${r.status}`);
+r = await call('login', { body: { email: process.env.ADMIN_EMAIL || 'admin@trimerge.local', password: process.env.ADMIN_PASSWORD || 'Admin-Local-2026!' } });
+const inviterToken = r.data?.accessToken;
+r = await api('/api/v1/invitations', { method: 'POST', token: inviterToken, body: { email: employerEmail, firstName: 'Erin', lastName: 'Employer' } });
+const inviteToken = r.data?.inviteUrl ? new URL(r.data.inviteUrl).searchParams.get('token') : null;
+step('Admin: invite a TriMerge recruiter', r.status === 201 && !!inviteToken, `status ${r.status}`);
+step('Invitation email delivered (console driver)', execSync('docker compose logs api --no-color --tail 200', { encoding: 'utf8' }).includes(`To: ${employerEmail}`));
+r = await api('/api/v1/invitations/lookup', { method: 'POST', body: { token: inviteToken } });
+step('Recruiter: invitation link shows the invited email', r.status === 200 && r.data?.invitation?.email === employerEmail, `status ${r.status}`);
+r = await api('/api/v1/invitations/accept', { method: 'POST', body: { token: inviteToken, fullName: 'Erin Employer', password, confirmPassword: password, agreeToTerms: true } });
+const employerToken = r.data?.accessToken;
+step('Recruiter: accept invitation (account ready, signed in)', r.status === 201 && !!employerToken && r.data?.user?.onboardingCompleted === true, `status ${r.status}`);
+r = await api('/api/v1/invitations/accept', { method: 'POST', body: { token: inviteToken, fullName: 'Erin Again', password, confirmPassword: password, agreeToTerms: true } });
+step('Security: an invitation link works only once', r.status === 410, `status ${r.status}`);
+r = await api('/api/v1/invitations', { method: 'POST', token: employerToken, body: { email: `other.${run}@example.test` } });
+step('Security: recruiters cannot invite (admins only)', r.status === 403, `status ${r.status}`);
 
 // 2. Employer posts a job
 r = await call('createJob', {
@@ -152,7 +157,9 @@ if (resumeUrl) {
   step('Candidate: download own resume (attachment, nosniff)', file.status === 200 && /attachment/.test(file.headers.get('content-disposition') || '') && file.headers.get('x-content-type-options') === 'nosniff', `status ${file.status}`);
   file = await fetch(resumeUrl);
   step('Security: resume not public (anonymous 401)', file.status === 401, `status ${file.status}`);
-  const outsider = await signUp('Recruiter', `outsider.${run}@example.test`, password, 'Other Employer');
+  // A second invited recruiter who did not receive this application
+  const outsiderInvite = await api('/api/v1/invitations', { method: 'POST', token: inviterToken, body: { email: `outsider.${run}@example.test` } });
+  const outsider = (await api('/api/v1/invitations/accept', { method: 'POST', body: { token: new URL(outsiderInvite.data.inviteUrl).searchParams.get('token'), fullName: 'Other Recruiter', password, confirmPassword: password, agreeToTerms: true } })).data?.accessToken;
   file = await fetch(resumeUrl, auth(outsider));
   step('Security: employer without an application cannot download the resume', file.status === 403, `status ${file.status}`);
   file = await fetch(resumeUrl, auth(employerToken));
@@ -169,7 +176,7 @@ step('Candidate: bookmark listed', r.status === 200 && JSON.stringify(r.data).in
 r = await api(`/api/v1/bookmarks/${jobId}`, { method: 'DELETE', token: candidateToken });
 step('Candidate: remove bookmark', r.status === 200 || r.status === 204, `status ${r.status}`);
 
-// 5c. Existing employer: manage postings, company logo, find talent
+// 5c. Existing employer: manage postings, find talent (no company logo: TriMerge is the only company)
 r = await api(`/api/v1/jobs/${jobId}`, { method: 'PUT', token: employerToken, body: { title: `Senior Cloud Engineer ${run}`, salaryMax: 130000 } });
 step('Employer: edit job', r.status === 200, `status ${r.status}`);
 r = await api(`/api/v1/jobs/${jobId}`, { token: employerToken });
@@ -237,8 +244,6 @@ r = await api(`/api/v1/jobs/${tempJobId}`, { method: 'DELETE', token: employerTo
 step('Employer: delete a job', r.status === 200 || r.status === 204, `status ${r.status}`);
 r = await api(`/api/v1/jobs/${tempJobId}`, { token: employerToken });
 step('Employer: deleted job is gone', r.status === 404, `status ${r.status}`);
-r = await upload('/api/v1/settings/company-logo', 'logo', PNG_BYTES, 'logo.png', 'image/png', employerToken);
-step('Employer: upload company logo (PNG)', r.status === 200 || r.status === 201, `status ${r.status}`);
 r = await api('/api/v1/candidates/search?skills=Terraform&q=cloud', { token: employerToken });
 step('Employer: find candidate by skill (talent search)', r.status === 200 && JSON.stringify(r.data).includes('Casey'), `status ${r.status}`);
 step('Privacy: talent search hides email and resume text', !JSON.stringify(r.data).includes('@example.test') && !JSON.stringify(r.data).includes('resumeText'));

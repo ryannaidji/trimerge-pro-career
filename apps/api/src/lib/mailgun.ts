@@ -66,6 +66,27 @@ export async function sendVerificationOtpEmail(to: string, otp: string): Promise
   });
 }
 
+// Employer accounts are created by invitation only (TriMerge recruiters)
+export async function sendEmployerInvitationEmail(params: {
+  to: string;
+  firstName?: string;
+  inviteUrl: string;
+  days: number;
+}): Promise<void> {
+  const hello = params.firstName ? `Hello ${params.firstName},` : 'Hello,';
+  await sendEmail({
+    to: params.to,
+    subject: 'You are invited to TriMergePRO Careers',
+    text:
+      `${hello}\n\nYou have been invited to join TriMergePRO Careers as a TriMerge recruiter.\n` +
+      `Create your account here (the link works for ${params.days} days and only once):\n${params.inviteUrl}\n`,
+    html:
+      `<p>${escapeHtml(hello)}</p>` +
+      `<p>You have been invited to join TriMergePRO Careers as a TriMerge recruiter.</p>` +
+      `<p><a href="${escapeHtml(params.inviteUrl)}">Create your account</a> (the link works for ${params.days} days and only once).</p>`,
+  });
+}
+
 export async function sendResetPasswordEmail(to: string, otp: string): Promise<void> {
   await sendEmail({
     to,

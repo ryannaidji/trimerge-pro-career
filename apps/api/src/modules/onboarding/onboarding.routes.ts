@@ -11,8 +11,6 @@ import {
   onboardingResendVerificationSchema,
   candidateStep2Schema,
   candidateStep3Schema,
-  recruiterStep2Schema,
-  recruiterStep3Schema,
 } from './onboarding.schemas';
 import {
   registerOnboarding,
@@ -21,8 +19,6 @@ import {
   getOnboardingStatus,
   saveCandidateStep2,
   saveCandidateStep3,
-  saveRecruiterStep2,
-  saveRecruiterStep3,
 } from './onboarding.controller';
 
 const router = Router();
@@ -83,7 +79,8 @@ const optionalResumeUpload = multer({
  *                 type: string
  *               role:
  *                 type: string
- *                 enum: [Candidate, Recruiter]
+ *                 enum: [Candidate]
+ *                 description: Employer (Recruiter) accounts are created by invitation only (see /api/v1/invitations); Recruiter returns 403
  *               agreeToTerms:
  *                 type: boolean
  *               receiveUpdates:
@@ -277,91 +274,5 @@ router.post(
   saveCandidateStep3
 );
 
-/**
- * @swagger
- * /api/v1/onboarding/recruiter/step-2:
- *   post:
- *     summary: Save recruiter onboarding step 2
- *     tags: [Onboarding]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - companyName
- *               - industry
- *               - location
- *               - yourRole
- *             properties:
- *               companyName:
- *                 type: string
- *               companyWebsite:
- *                 type: string
- *               industry:
- *                 type: string
- *               companySize:
- *                 type: string
- *               location:
- *                 type: string
- *               yourRole:
- *                 type: string
- *               jobTitle:
- *                 type: string
- *               phoneNumber:
- *                 type: string
- *     responses:
- *       200:
- *         description: Recruiter onboarding step 2 saved successfully
- */
-router.post(
-  '/recruiter/step-2',
-  requireAuth,
-  requireRole('EMPLOYER'),
-  validateRequest(recruiterStep2Schema),
-  saveRecruiterStep2
-);
-
-/**
- * @swagger
- * /api/v1/onboarding/recruiter/step-3:
- *   post:
- *     summary: Save recruiter onboarding step 3
- *     tags: [Onboarding]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - companyOverview
- *               - benefitsAndOpportunities
- *               - primaryHiringNeeds
- *             properties:
- *               companyOverview:
- *                 type: string
- *               benefitsAndOpportunities:
- *                 type: string
- *               primaryHiringNeeds:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       200:
- *         description: Recruiter onboarding completed successfully
- */
-router.post(
-  '/recruiter/step-3',
-  requireAuth,
-  requireRole('EMPLOYER'),
-  validateRequest(recruiterStep3Schema),
-  saveRecruiterStep3
-);
 
 export default router;

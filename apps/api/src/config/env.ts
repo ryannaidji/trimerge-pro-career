@@ -24,6 +24,8 @@ const envSchema = z.object({
 
   // Public base URL of this API, used to build links to locally stored files
   PUBLIC_API_URL: z.string().default('http://localhost:4000'),
+  // Public base URL of the website, used in links sent by email (employer invitations)
+  WEB_APP_URL: z.string().default('http://localhost:3000'),
 
   // Email: "console" logs emails (local development, no account needed), "mailgun" sends them
   MAIL_DRIVER: z.enum(['console', 'mailgun']).default('console'),

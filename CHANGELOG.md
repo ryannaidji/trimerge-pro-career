@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Employer accounts by invitation (`docs/employer-invitations.md`): admins invite TriMerge recruiters from a new "Recruiter invitations" tab in `/admin` (email sent, link also shown); the recruiter sets name and password on `/accept-invite` and lands in the employer portal. API `POST/GET/DELETE /api/v1/invitations`, `POST /api/v1/invitations/lookup`, `POST /api/v1/invitations/accept`; `WEB_APP_URL` setting.
 - Employer Candidates page (portal phase 3, Indeed-style): job selector, hiring-stage tabs with counts, search, sort, private ✓ / ? / ✗ marks with a filter, candidate rows with role, experience, skills and activity, and a side panel with contact details, status, files and cover letter.
 - Find candidates: people who applied to the employer's other jobs and fit the selected job (rule-based, no AI), with fit score, matching skills and "Invite by email"; "Matches" link in the jobs table.
 - `INTERVIEWING` application stage (API, employer and candidate pages).
@@ -80,6 +81,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Swagger UI at `/api-docs` listed no endpoints in the Docker image: the OpenAPI scan looked for `./src/**/*.ts`, which does not exist in the compiled build; it now resolves `modules/**/*.{ts,js}` from the config file (51 paths documented).
 
 ### Security
+- Public employer sign-up is refused (403) on `/onboarding/register` and `/auth/register`; employer accounts exist only by admin invitation (single-use, 7-day links, token stored as a hash).
+- The auth rate limit counts invitation requests per invitation token instead of per IP only.
 - `GET /dashboard/employer/job/:jobId/candidate-matches` no longer returns every candidate's email and resume text; it follows the talent-search rules (visible, active candidates; minimal data).
 - Employer marks on applications are `select: false` and never returned to candidates.
 - Removed logs of the MongoDB URI, access tokens, API responses, login responses and OTP codes (#17).
@@ -96,6 +99,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The web app falls back to the local API instead of the production API when `NEXT_PUBLIC_API_URL` is missing.
 
 ### Changed
+- Public sign-up is for candidates only: the "Hiring (employer)" option, the employer company-detail steps (`/recruiter-information/*`, `POST /onboarding/recruiter/step-2|3`) and "Post a Position" sign-up links are removed; the For Employers page offers recruiter login and access requests. Public job postings show "TriMerge" as the company.
+- Demo seed, workflow checks and browser tests create the employer through an invitation; browser tests share one admin session for 10 minutes.
 - TriMerge is the only company on the platform: the employer Company profile page, its account-menu and Tools links are removed (`/employer-dashboard?tab=company` now goes to `/employer`); demo and test employers use "TriMerge" as company name; the job-post page no longer shows a company name.
 - Job-post page without the surrounding frame; Notifications bell without its text label.
 - The job-post wizard is now a page inside the employer portal (side menu and top bar stay visible): `/employer/jobs/new` to create, `/employer/jobs/<id>/edit` to edit a job or finish a draft; Exit or save returns to the jobs table.

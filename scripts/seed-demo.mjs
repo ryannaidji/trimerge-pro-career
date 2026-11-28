@@ -32,10 +32,22 @@ async function account(email, fullName, role) {
   return { token: login.data.accessToken, created: true };
 }
 
-const employer = await account('demo.employer@trimerge.local', 'Dana Recruiter', 'Recruiter');
+// TriMerge recruiters are invited by an admin (no public employer sign-up). Needs the local admin
+// account (docker compose exec -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... api node dist/scripts/create-admin.js).
+async function recruiter(email, fullName) {
+  const login = await api('/api/v1/auth/login', { method: 'POST', body: { email, password: PASSWORD } });
+  if (login.status === 200) return { token: login.data.accessToken, created: false };
+  const adminLogin = await api('/api/v1/auth/login', { method: 'POST', body: { email: process.env.ADMIN_EMAIL || 'admin@trimerge.local', password: process.env.ADMIN_PASSWORD || 'Admin-Local-2026!' } });
+  if (adminLogin.status !== 200) throw new Error('The local admin account is needed to invite the demo recruiter (see create-admin).');
+  const inv = await api('/api/v1/invitations', { method: 'POST', token: adminLogin.data.accessToken, body: { email } });
+  const token = new URL(inv.data.inviteUrl).searchParams.get('token');
+  const accepted = await api('/api/v1/invitations/accept', { method: 'POST', body: { token, fullName, password: PASSWORD, confirmPassword: PASSWORD, agreeToTerms: true } });
+  if (accepted.status !== 201) throw new Error(`Could not create ${email}: ${JSON.stringify(accepted.data)}`);
+  return { token: accepted.data.accessToken, created: true };
+}
+
+const employer = await recruiter('demo.employer@trimerge.local', 'Dana Recruiter');
 if (employer.created) {
-  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: employer.token, body: { companyName: 'TriMerge', industry: 'Government', location: 'Miami, FL', yourRole: 'HR Manager' } });
-  await api('/api/v1/onboarding/recruiter/step-3', { method: 'POST', token: employer.token, body: { companyOverview: 'We deliver IT and program services to Florida agencies.', benefitsAndOpportunities: 'Health insurance, training budget, hybrid work.', primaryHiringNeeds: 'Engineers, Analysts' } });
   const jobs = [
     { title: 'Cybersecurity Analyst', department: 'TECHNOLOGY', skills: ['NIST', 'SIEM', 'Security+'], location: 'Tallahassee, FL', description: 'Monitor and protect state agency systems against cyber threats.' },
     { title: 'Grants Analyst', department: 'FINANCE', skills: ['Grants Management', 'Excel', 'GASB'], location: 'Miami, FL', description: 'Manage federal and state grant reporting for county programs.' },

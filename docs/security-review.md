@@ -31,6 +31,8 @@ authentication (`requireAuth`), role (`requireRole`) and ownership (in the servi
 | Company logo | `POST /settings/company-logo` | ✔ | EMPLOYER | own profile |
 | Dashboard | `/dashboard/candidate/*`, `/dashboard/employer/*` | ✔ | TALENT / EMPLOYER | own data |
 | Admin | `/admin/users*`, `/admin/jobs*` | ✔ | ADMIN | – (admins cannot be deleted) |
+| Invitations | `POST/GET/DELETE /invitations` | ✔ | ADMIN | – |
+| Invitations | `POST /invitations/lookup`, `POST /invitations/accept` | – | – | valid, unused, unexpired token (hashed); rate limited |
 
 Admin accounts cannot be self-registered (`accountType` is limited to `EMPLOYER`/`TALENT`);
 they are created with `apps/api/src/scripts/create-admin.ts`.

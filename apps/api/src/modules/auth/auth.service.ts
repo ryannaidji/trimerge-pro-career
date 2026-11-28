@@ -66,6 +66,10 @@ function getRefreshTokenExpiryDate(): Date {
 
 export const authService = {
   async register(input: RegisterInput) {
+    // Employer accounts are TriMerge recruiters created by invitation (modules/invitations)
+    if (input.accountType !== 'TALENT') {
+      throw new AppError('Employer accounts are created by invitation from TriMerge.', 403);
+    }
     const existing = await UserModel.findOne({ email: input.email });
     if (existing) {
       throw new AppError('User already exists', 409);

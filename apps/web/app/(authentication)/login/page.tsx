@@ -56,7 +56,8 @@ function LoginPage() {
     }
 
     if (accountType === 'recruiter' || accountType === 'employer') {
-      router.replace(finished ? '/employer' : `/recruiter-information/${nextStep}`);
+      // TriMerge recruiter accounts are complete from the invitation (no company details to fill in)
+      router.replace('/employer');
       return;
     }
 
