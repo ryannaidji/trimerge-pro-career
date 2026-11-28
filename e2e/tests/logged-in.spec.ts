@@ -100,14 +100,14 @@ test('candidate: browse jobs shows the open job', async ({ page }) => {
 
 test('employer: dashboard shows the posting', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
+  await page.goto('/employer/jobs');
   await expect(page.getByText(jobTitle).first()).toBeVisible({ timeout: 20_000 });
   await expectAccessible(page);
 });
 
 test('employer: talent search finds the candidate (#41)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/talent-search');
+  await page.goto('/employer/talent-search');
   await page.getByLabel('Skills (comma-separated)').fill('Grants Management');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('heading', { name: candidate.name, exact: true })).toBeVisible({ timeout: 20_000 });
@@ -159,10 +159,10 @@ test('admin: settings has no delete-account form', async ({ page }) => {
 
 // Page access by account type (#73, #75-#80): [role, pages opened, where they must land]
 const accessRules: [string, string[], RegExp][] = [
-  ['candidate', ['/employer-dashboard', '/talent-search', '/recruiter-information/step-one', '/login', '/join-now'], /\/browse-jobs$/],
-  ['employer', ['/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/personal-information/step-one', '/login'], /\/employer-dashboard$/],
-  ['admin', ['/employer-dashboard', '/personal-information/step-one', '/recruiter-information/step-one', '/join-now'], /\/admin$/],
-  ['visitor', ['/settings', '/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/employer-dashboard', '/talent-search', '/personal-information/step-one', '/recruiter-information/step-one'], /\/login$/],
+  ['candidate', ['/employer', '/employer/jobs', '/talent-search', '/recruiter-information/step-one', '/login', '/join-now'], /\/browse-jobs$/],
+  ['employer', ['/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/personal-information/step-one', '/login'], /\/employer$/],
+  ['admin', ['/employer', '/personal-information/step-one', '/recruiter-information/step-one', '/join-now'], /\/admin$/],
+  ['visitor', ['/settings', '/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/employer', '/employer/candidates', '/talent-search', '/personal-information/step-one', '/recruiter-information/step-one'], /\/login$/],
 ];
 
 for (const [role, paths, landing] of accessRules) {
@@ -181,7 +181,7 @@ test('employer: login form still lands on the dashboard (#80)', async ({ page })
   await page.locator('input[type="email"]').fill(employer.email);
   await page.locator('input[type="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/employer-dashboard$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/employer$/, { timeout: 20_000 });
 });
 
 test('new candidate: email verification continues into onboarding (#78)', async ({ page }) => {
@@ -217,6 +217,52 @@ test('navbar on Browse Jobs keeps employer and visitor navigation (#74)', async 
 // ---------------- Walkthrough fixes (#87-#95) ----------------
 
 const publicJobs = async (search: string) => (await api(`/api/v1/public/jobs?page=1&limit=5&search=${encodeURIComponent(search)}`)).data.jobs as { title: string; location: string }[];
+
+// Job-post wizard (one question per screen): open "Create new" and start a brand new post
+async function startNewJobPost(page: Page, title: string) {
+  await page.goto('/employer/jobs/new');
+  const wizard = page.getByRole('dialog', { name: 'Post a job' });
+  await wizard.getByText('Create a brand new post').click();
+  await wizard.getByRole('button', { name: 'Continue →' }).click();
+  await wizard.getByLabel('Job title *').fill(title);
+  return wizard;
+}
+
+// Answer each required question that is still empty and continue until the screen whose heading
+// starts with `stopAt` (default: the Review screen)
+async function advanceWizard(page: Page, stopAt = 'Review') {
+  const wizard = page.getByRole('dialog', { name: 'Post a job' });
+  const pick = async (group: string, index = 0) => {
+    if (!(await wizard.locator(`input[name="${group}"]:checked`).count())) await wizard.locator(`input[name="${group}"]`).nth(index).check();
+  };
+  for (let i = 0; i < 14; i++) {
+    const heading = (await wizard.locator('h2').first().innerText()).trim();
+    if (heading.startsWith(stopAt)) return wizard;
+    if (heading.startsWith('Location type')) await pick('location-type');
+    if (heading.startsWith('Location *')) {
+      const city = wizard.getByLabel('City *');
+      if (await city.count() && !(await city.inputValue())) await city.fill('Tallahassee');
+      const state = wizard.getByLabel('State *');
+      if (await state.count() && !(await state.inputValue())) await state.selectOption('Florida');
+      await pick('us-citizen', 1);
+    }
+    if (heading.startsWith('Hiring timeframe')) await pick('timeframe');
+    if (heading.startsWith('Job type')) await pick('job-type', 2);
+    if (heading.startsWith('Pay')) {
+      // The first field is "Minimum", "Starting amount" or "Amount" depending on how pay is shown
+      const min = wizard.locator('#jp-paymin');
+      if (await min.count() && !(await min.inputValue())) await min.fill('30');
+      const max = wizard.locator('#jp-paymax');
+      if (await max.count() && !(await max.inputValue())) await max.fill('40');
+    }
+    if (heading.startsWith('Job description') && !(await wizard.locator('[contenteditable="true"]').first().innerText()).trim()) {
+      await wizard.getByRole('button', { name: 'Improve your job description' }).click();
+    }
+    await wizard.getByRole('button', { name: 'Continue →' }).click();
+    await expect(wizard.locator('h2').first()).not.toHaveText(heading);
+  }
+  throw new Error(`Wizard never reached "${stopAt}"`);
+}
 
 test('visitor: employer sign-up from the recruiter link (#87)', async ({ page }) => {
   const email = `pw.newemployer.${Date.now()}.${test.info().project.name}@example.test`;
@@ -259,21 +305,18 @@ test('new candidate: unfinished onboarding returns to onboarding and blocks appl
 
 test('employer: editing a job keeps the city (#89)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
+  await page.goto('/employer/jobs');
   const row = page.locator('div').filter({ hasText: cityJob }).filter({ has: page.getByTitle('Edit job') }).last();
   await row.getByTitle('Edit job').click();
-  for (let i = 0; i < 8 && await page.getByRole('button', { name: 'Next →' }).isVisible(); i++) {
-    await page.getByRole('button', { name: 'Next →' }).click();
-    await page.waitForTimeout(300);
-  }
-  await page.getByRole('button', { name: /Save Changes/ }).click();
+  const wizard = await advanceWizard(page);
+  await wizard.getByRole('button', { name: /Save changes/ }).click();
   await expect(page.getByRole('button', { name: 'Post a Job' })).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await publicJobs(cityJob))[0]?.location).toBe('Tallahassee, Florida, United States');
 });
 
 test('employer: close and reopen a job (#90)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
+  await page.goto('/employer/jobs');
   const row = page.locator('div').filter({ hasText: closeJob }).filter({ has: page.getByTitle('Edit job') }).last();
   await row.getByRole('button', { name: 'Close job' }).click();
   await expect(row.getByRole('button', { name: 'Reopen job' })).toBeVisible({ timeout: 20_000 });
@@ -284,7 +327,7 @@ test('employer: close and reopen a job (#90)', async ({ page }) => {
   await page.getByPlaceholder('Job title, keywords, or company').fill(closeJob);
   await expect(page.getByText('No jobs match your search')).toBeVisible({ timeout: 20_000 });
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
+  await page.goto('/employer/jobs');
   await row.getByRole('button', { name: 'Reopen job' }).click();
   await expect(row.getByRole('button', { name: 'Close job' })).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await publicJobs(closeJob)).length).toBe(1);
@@ -316,8 +359,13 @@ test('visitor: load more reaches every job (#92)', async ({ page }) => {
   test.skip(total <= 50, 'needs more than 50 open jobs');
   await page.goto('/browse-jobs');
   await expect(page.getByText(`${total} jobs found`)).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Load more jobs' }).click();
-  await expect(page.getByRole('button', { name: 'Load more jobs' })).toHaveCount(0, { timeout: 20_000 });
+  // Pages hold 50 jobs: keep loading until the button disappears (local databases grow with test runs)
+  const more = page.getByRole('button', { name: 'Load more jobs' });
+  for (let i = 0; i < Math.ceil(total / 50) && await more.count(); i++) {
+    await more.click();
+    await expect(page.getByRole('button', { name: 'Loading…' })).toHaveCount(0, { timeout: 20_000 });
+  }
+  await expect(more).toHaveCount(0, { timeout: 20_000 });
 });
 
 test('candidate: onboarding pages are accessible', async ({ page }) => {
@@ -340,11 +388,10 @@ test('employer: onboarding pages are accessible', async ({ page }) => {
 
 test('employer: job description assistant drafts and flags wording (#40)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
-  await page.getByRole('button', { name: 'Post a Job' }).click();
-  await page.getByPlaceholder('e.g. Senior Software Engineer').fill('Cybersecurity Analyst');
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next →' }).click();
-  await page.getByRole('button', { name: 'Draft from job title' }).click();
+  await page.goto('/employer/jobs');
+  await startNewJobPost(page, 'Cybersecurity Analyst');
+  await advanceWizard(page, 'Job description');
+  await page.getByRole('button', { name: 'Improve your job description' }).click();
   await expect(page.getByText('Assess systems against NIST and agency security controls')).toBeVisible();
   // Typing biased wording shows the inclusive-language warning
   const summary = page.locator('[contenteditable="true"]').first();
@@ -358,17 +405,14 @@ test('employer: job location uses local data and a free-text city (#43)', async 
   const external: string[] = [];
   page.on('request', (r) => { if (r.url().includes('countriesnow')) external.push(r.url()); });
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
-  await page.getByRole('button', { name: 'Post a Job' }).click();
-  await page.getByPlaceholder('e.g. Senior Software Engineer').fill('Grants Coordinator');
-  for (let i = 0; i < 4 && !(await page.getByText('Where is the role located?').isVisible()); i++) {
-    await page.getByRole('button', { name: 'Next →' }).click();
-  }
-  await expect(page.getByText('Where is the role located?')).toBeVisible();
-  await page.locator('select').filter({ hasText: 'United States' }).first().selectOption('United States');
-  await page.locator('select').filter({ hasText: 'Florida' }).first().selectOption('Florida');
-  await page.getByRole('textbox', { name: 'City' }).fill('Tallahassee');
-  await expect(page.getByRole('textbox', { name: 'City' })).toHaveValue('Tallahassee');
+  await page.goto('/employer/jobs');
+  await startNewJobPost(page, 'Grants Coordinator');
+  const wizard = await advanceWizard(page, 'Location type');
+  await wizard.getByText('In person', { exact: true }).click();
+  await wizard.getByRole('button', { name: 'Continue →' }).click();
+  await wizard.getByLabel('State *').selectOption('Florida');
+  await wizard.getByLabel('City *').fill('Tallahassee');
+  await expect(wizard.getByLabel('City *')).toHaveValue('Tallahassee');
   expect(external).toEqual([]);
 });
 
@@ -465,9 +509,9 @@ test('session: an expired access token is refreshed automatically (#55)', async 
 
 test('employer: review an applicant and shortlist them (#47, #48)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
+  await page.goto('/employer/jobs');
   await expect(page.getByText('Applications', { exact: true }).first()).toBeVisible(); // overview (#54)
-  await page.getByRole('button', { name: 'Candidates' }).first().click();
+  await page.getByRole('link', { name: 'Candidates' }).first().click();
   await page.getByRole('button', { name: new RegExp(jobTitle) }).first().click();
   await expect(page.getByRole('heading', { level: 2, name: candidate.name })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Interested in this role.')).toBeVisible();
@@ -478,8 +522,7 @@ test('employer: review an applicant and shortlist them (#47, #48)', async ({ pag
 
 test('employer: upload a company logo (#53)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
-  await page.getByRole('button', { name: 'Company' }).first().click();
+  await page.goto('/employer/company');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   await page.getByLabel(/Upload a logo|Replace logo/).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByText('Logo updated.', { exact: false })).toBeVisible();
@@ -488,9 +531,8 @@ test('employer: upload a company logo (#53)', async ({ page }) => {
 
 test('employer: departments match TriMerge sectors (#62)', async ({ page }) => {
   await signIn(page, 'employer');
-  await page.goto('/employer-dashboard');
-  await page.getByRole('button', { name: 'Post a Job' }).click();
-  const department = page.locator('select').filter({ hasText: 'Government & Public Sector' }).first();
+  const wizard = await startNewJobPost(page, 'Emergency Planner');
+  const department = wizard.getByLabel('Department');
   await expect(department).toBeVisible();
   await department.selectOption('EMERGENCY_MANAGEMENT');
   await expect(department.locator('option', { hasText: 'Marketing' })).toHaveCount(0);

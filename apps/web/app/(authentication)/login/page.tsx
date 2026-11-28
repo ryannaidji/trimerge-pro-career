@@ -56,7 +56,7 @@ function LoginPage() {
     }
 
     if (accountType === 'recruiter' || accountType === 'employer') {
-      router.replace(finished ? '/employer-dashboard' : `/recruiter-information/${nextStep}`);
+      router.replace(finished ? '/employer' : `/recruiter-information/${nextStep}`);
       return;
     }
 

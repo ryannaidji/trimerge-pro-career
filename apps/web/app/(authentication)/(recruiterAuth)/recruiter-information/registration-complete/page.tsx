@@ -20,7 +20,7 @@ export default function Page() {
             footer={(
                 <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: 'var(--tp-muted)' }}>Everything is ready for hiring.</span>
-                    <Link href="/employer-dashboard" className="tp-footer-link" style={{ fontWeight: 800, color: 'var(--tp-primary)' }}>
+                    <Link href="/employer" className="tp-footer-link" style={{ fontWeight: 800, color: 'var(--tp-primary)' }}>
                         Go to dashboard
                     </Link>
                 </div>
@@ -35,7 +35,7 @@ export default function Page() {
                     <h2 style={{ margin: '0.35rem 0 0', fontSize: '2rem', letterSpacing: '-0.04em' }}>Start hiring from a cleaner dashboard.</h2>
                     <p className="tp-lead" style={{ marginTop: '0.6rem' }}>Go to the employer dashboard to manage the next steps.</p>
                 </div>
-                <Link href="/employer-dashboard" className="tp-btn-primary" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <Link href="/employer" className="tp-btn-primary" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                     Open dashboard
                     <Building2 size={16} />
                 </Link>

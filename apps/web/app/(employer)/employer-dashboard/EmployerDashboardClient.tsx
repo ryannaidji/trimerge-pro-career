@@ -6,8 +6,9 @@ import { useEffect, useMemo, useState } from 'react';
 import CompanyLogoUploader from '@/app/components/ui/CompanyLogoUploader';
 import EmployerOverview from '@/app/components/ui/EmployerOverview';
 import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
-import { useSearchParams } from 'next/navigation';
-import { BriefcaseBusiness, Building2, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { EmployerPageHeader } from '../employer/EmployerShell';
+import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useUser } from '@/contexts/userContext/userContext';
 import useGetEmployer from '@/hooks/useGetEmployer';
 import { useGetJobs } from '@/hooks/useGetJobs';
@@ -25,7 +26,8 @@ const FALLBACK_COUNTRIES: CountryInfo[] = [
   { country: 'United States', cities: ['Austin', 'Miami', 'Remote'] },
 ]
 
-type Tab = 'jobs' | 'applications' | 'company';
+// Each employer portal page shows one view: /employer/jobs, /employer/candidates, /employer/company
+export type EmployerView = 'jobs' | 'applications' | 'company';
 type JobRecord = {
   id?: number | string;
   _id?: string;
@@ -50,18 +52,12 @@ type JobRecord = {
   employerId?: string;
 };
 
-const tabMeta: Array<{ id: Tab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
-  { id: 'jobs', label: 'Jobs', icon: BriefcaseBusiness },
-  { id: 'applications', label: 'Candidates', icon: Users },
-  { id: 'company', label: 'Company', icon: Building2 },
-];
 
-export function EmployerDashboard() {
+export function EmployerDashboard({ view, openWizard = false }: { view: EmployerView; openWizard?: boolean }) {
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get('tab') as Tab | null) ?? 'jobs';
+  const router = useRouter();
   const initialJobId = searchParams.get('jobId') ?? '';
-
-  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const activeTab = view;
   const [selectedJobId, setSelectedJobId] = useState(initialJobId);
   const { state } = useUser();
   const { data: userData, refetch } = useGetEmployer();
@@ -74,10 +70,10 @@ export function EmployerDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [appCounts, setAppCounts] = useState<Record<string, number>>({});
   // ?new=1 (e.g. from Browse Jobs) opens the job-post wizard directly
-  const [showCreateModal, setShowCreateModal] = useState(() => searchParams.get('new') === '1');
+  // /employer/jobs/new (Create new) opens the job-post wizard directly; ?new=1 is kept for old links
+  const [showCreateModal, setShowCreateModal] = useState(() => openWizard || searchParams.get('new') === '1');
   // Job opened in the wizard for editing (null = new post)
   const [wizardJob, setWizardJob] = useState<WizardJob | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [countriesData, setCountriesData] = useState<CountryInfo[] | null>(null);
   const [countriesLoading, setCountriesLoading] = useState(false);
   // Edit modal location
@@ -400,67 +396,14 @@ export function EmployerDashboard() {
 
   return (
     <>
-      <div className="ed-layout" style={{ minHeight: '100vh', background: '#f8fafc', display: 'flex' }}>
-
-        {/* Sidebar */}
-        <aside className="ed-aside" style={{ width: sidebarCollapsed ? '60px' : '224px', flexShrink: 0, borderRight: '1px solid rgba(148,163,184,0.15)', background: 'white', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', transition: 'width 0.2s ease', overflow: 'hidden' }}>
-
-          {/* Header row: company name + collapse toggle */}
-          <div style={{ padding: sidebarCollapsed ? '1rem 0' : '1.1rem 1.1rem 0.9rem', borderBottom: '1px solid rgba(148,163,184,0.1)', display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'space-between', gap: '0.5rem', minHeight: '60px' }}>
-            {!sidebarCollapsed && (
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{companyName}</div>
-                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{recruiterRole}</div>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              style={{ padding: '0.35rem', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b', display: 'grid', placeItems: 'center', flexShrink: 0 }}
-            >
-              {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-            </button>
-          </div>
-
-          {/* Nav */}
-          <nav style={{ padding: sidebarCollapsed ? '0.65rem 0.5rem' : '0.65rem 0.6rem', flex: 1 }}>
-            {tabMeta.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  title={sidebarCollapsed ? tab.label : undefined}
-                  onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
-                    gap: '0.55rem', width: '100%',
-                    padding: sidebarCollapsed ? '0.65rem' : '0.6rem 0.75rem',
-                    marginBottom: '0.15rem', borderRadius: '8px', border: 'none',
-                    background: isActive ? '#eff6ff' : 'transparent',
-                    color: isActive ? '#1d4ed8' : '#475569',
-                    fontWeight: isActive ? 700 : 500,
-                    fontSize: '0.875rem', cursor: 'pointer', textAlign: 'left',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Icon size={15} />
-                  {!sidebarCollapsed && tab.label}
-                </button>
-              );
-            })}
-          </nav>
-
-        </aside>
-
-        {/* Content */}
-        <main className="ed-main" style={{ flex: 1, minWidth: 0, padding: '2rem 2.5rem', overflowY: 'auto' }}>
-
+      <div>
           {/* Jobs tab */}
           {activeTab === 'jobs' && (
             <div>
+              <EmployerPageHeader
+                title="Jobs"
+                tabs={[{ href: '/employer/jobs', label: 'All jobs' }]}
+              />
               <EmployerOverview />
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.1rem', gap: '0.75rem' }}>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>Your job postings</h2>
@@ -491,7 +434,7 @@ export function EmployerDashboard() {
                     const isConfirming = confirmDeleteId === jobId;
 
                     return (
-                      <div key={jobId} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', padding: '0.85rem 1rem', background: 'white', borderRadius: '12px', border: '1px solid rgba(148,163,184,0.15)' }}>
+                      <div key={jobId} className="emp-job-row" style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', padding: '0.85rem 1rem', background: 'white', borderRadius: '12px', border: '1px solid rgba(148,163,184,0.15)' }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                             <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{job.title ?? 'Untitled job'}</span>
@@ -525,7 +468,7 @@ export function EmployerDashboard() {
                               <button
                                 type="button"
                                 title="View applications"
-                                onClick={() => { setSelectedJobId(jobId); setActiveTab('applications'); }}
+                                onClick={() => router.push(`/employer/candidates?jobId=${encodeURIComponent(jobId)}`)}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 600, padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#64748b', cursor: 'pointer' }}
                               >
                                 <Users size={12} />
@@ -570,6 +513,8 @@ export function EmployerDashboard() {
 
           {/* Applications tab */}
           {activeTab === 'applications' && (
+            <>
+            <EmployerPageHeader title="Candidates" />
             <div className="am-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(15rem, 18rem) 1fr', gap: '1.25rem', alignItems: 'start' }}>
               <div style={{ position: 'sticky', top: '1rem' }}>
                 <p style={{ margin: '0 0 0.65rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Select a job</p>
@@ -612,14 +557,16 @@ export function EmployerDashboard() {
                 )}
               </div>
             </div>
+            </>
           )}
 
           {/* Company tab */}
           {activeTab === 'company' && (
             <div>
+              <EmployerPageHeader title="Company profile" />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
-                  {isEditing ? 'Edit company profile' : 'Company profile'}
+                  {isEditing ? 'Edit company profile' : 'Your company'}
                 </h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                   {updateError && <span style={{ color: '#b91c1c', fontWeight: 700, fontSize: '0.85rem' }}>{updateError}</span>}
@@ -742,7 +689,6 @@ export function EmployerDashboard() {
             </div>
           )}
 
-        </main>
       </div>
 
       {/* Edit job modal */}
@@ -878,8 +824,8 @@ export function EmployerDashboard() {
           companyName={companyName}
           previousJobs={employerJobs as WizardJob[]}
           editingJob={wizardJob}
-          onClose={() => { setShowCreateModal(false); setWizardJob(null); }}
-          onSaved={() => { setShowCreateModal(false); setWizardJob(null); setRefreshKey((k) => k + 1); }}
+          onClose={() => { setShowCreateModal(false); setWizardJob(null); if (openWizard) router.push('/employer/jobs'); }}
+          onSaved={() => { setShowCreateModal(false); setWizardJob(null); setRefreshKey((k) => k + 1); if (openWizard) router.push('/employer/jobs'); }}
         />
       )}
     </>

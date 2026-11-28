@@ -1,15 +1,20 @@
-import React, { Suspense } from 'react';
-import EmployerDashboardClient from './EmployerDashboardClient';
+import { redirect } from 'next/navigation';
 
-// Server wrapper — client UI is inside EmployerDashboardClient
+// The employer dashboard moved to the employer portal (docs/employer-portal-redesign.md).
+// Old links such as /employer-dashboard?tab=applications&jobId=… keep working.
+export default async function EmployerDashboardRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const params = await searchParams;
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const tab = first(params.tab);
+  const jobId = first(params.jobId);
 
-export default function EmployerDashboard() {
-  return (
-    <React.Fragment>
-      <Suspense fallback={<div style={{ padding: 24 }}>Loading dashboard...</div>}>
-        {/* Client component handles hooks like useSearchParams */}
-        <EmployerDashboardClient />
-      </Suspense>
-    </React.Fragment>
-  );
+  if (tab === 'applications') redirect(jobId ? `/employer/candidates?jobId=${encodeURIComponent(jobId)}` : '/employer/candidates');
+  if (tab === 'company') redirect('/employer/company');
+  if (first(params.new) === '1') redirect('/employer/jobs/new');
+  if (tab === 'jobs') redirect('/employer/jobs');
+  redirect('/employer');
 }

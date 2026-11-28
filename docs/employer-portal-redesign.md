@@ -2,7 +2,7 @@
 
 **Author:** Ryan Naidji
 **Date:** 2026-11-28
-**Status:** Proposal, not implemented yet
+**Status:** Phase 1 done (shell and navigation); phases 2–5 to do
 
 ## Source
 
@@ -91,3 +91,22 @@ All of it stays free and local: no paid AI or external data (see the local-only 
 5. **Tools, Talent search restyle, Messages** (optional).
 
 Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge into `dev`.
+
+## Phase 1: what was built
+
+| Route | Content |
+|---|---|
+| `/employer` | Home: welcome, key numbers, recent job activity (4 latest jobs with candidates and "awaiting review" counts), one card per section |
+| `/employer/jobs/new` | "Create new": the job-post wizard, opened directly; closing it returns to `/employer/jobs` |
+| `/employer/jobs` | Jobs list (former Jobs tab) with the "All jobs" sub-tab |
+| `/employer/candidates` | Applicant manager (former Applications tab); `?jobId=` preselects a job |
+| `/employer/talent-search` | Talent search (#41), same page as `/talent-search` |
+| `/employer/interviews` | Placeholder until phase 4 |
+| `/employer/analytics` | Key numbers; detailed analytics in phase 4 |
+| `/employer/tools` | Cards linking to the job description assistant, talent search, company profile and settings |
+| `/employer/company` | Company profile and logo (former Company tab), also in the account menu |
+
+- Shell: `app/(employer)/employer/EmployerShell.tsx` (dark icon rail that expands to labels, top bar with "Post a job" and the account menu, `EmployerPageHeader` with pill sub-tabs). Styles: `.emp-*` in `app/styles/index.css`. On phones the rail becomes a horizontal bar at the top.
+- The site navbar is hidden on `/employer/*` because the shell has its own top bar.
+- `/employer-dashboard` now redirects: `?tab=applications&jobId=…` → `/employer/candidates?jobId=…`, `?tab=company` → `/employer/company`, `?new=1` → `/employer/jobs/new`, anything else → `/employer`.
+- Employers land on `/employer` after login (`RouteGuards` home page).
