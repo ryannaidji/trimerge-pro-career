@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth';
 import { requireRole } from '../../middleware/roles';
 import { validateRequest } from '../../middleware/validate-request';
-import { createJobSchema, updateJobSchema, listJobsQuerySchema } from './job.schemas';
+import { createJobSchema, updateJobSchema, listJobsQuerySchema, renameTagSchema } from './job.schemas';
 import {
   createJob,
   listJobs,
@@ -11,6 +11,9 @@ import {
   deleteJob,
   getMyJobs,
   getEmployerStats,
+  listMyTags,
+  renameMyTag,
+  deleteMyTag,
 } from './job.controller';
 
 const router = Router();
@@ -130,21 +133,39 @@ router.get(
  * /api/v1/jobs/employer/my-jobs:
  *   get:
  *     summary: Get jobs created by the authenticated employer
+ *     description: Jobs table of the employer portal. Each job includes `candidates.total` and `candidates.new` (applications still PENDING).
  *     tags: [Jobs]
  *     security:
  *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: page
- *         schema:
- *           type: integer
+ *         schema: { type: integer, default: 1 }
  *       - in: query
  *         name: limit
- *         schema:
- *           type: integer
+ *         schema: { type: integer, default: 20, maximum: 100 }
+ *       - in: query
+ *         name: status
+ *         description: One status or a comma-separated list (OPEN, CLOSED, DRAFT)
+ *         schema: { type: string, example: 'OPEN,DRAFT' }
+ *       - in: query
+ *         name: search
+ *         description: Text in the job title
+ *         schema: { type: string }
+ *       - in: query
+ *         name: location
+ *         schema: { type: string }
+ *       - in: query
+ *         name: tag
+ *         schema: { type: string }
+ *       - in: query
+ *         name: sort
+ *         schema: { type: string, enum: [newest, oldest, title], default: newest }
  *     responses:
  *       200:
  *         description: Employer jobs returned successfully
+ *       400:
+ *         description: Invalid query
  */
 router.get('/employer/my-jobs', requireAuth, requireRole('EMPLOYER'), getMyJobs);
 
@@ -161,6 +182,63 @@ router.get('/employer/my-jobs', requireAuth, requireRole('EMPLOYER'), getMyJobs)
  *         description: Employer job stats returned successfully
  */
 router.get('/employer/stats', requireAuth, requireRole('EMPLOYER'), getEmployerStats);
+
+/**
+ * @swagger
+ * /api/v1/jobs/employer/tags:
+ *   get:
+ *     summary: List the tags used on the employer's jobs
+ *     description: Tags are private labels the employer uses to group jobs. They are never shown to candidates.
+ *     tags: [Jobs]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Tags with the number of jobs using each one
+ */
+router.get('/employer/tags', requireAuth, requireRole('EMPLOYER'), listMyTags);
+
+/**
+ * @swagger
+ * /api/v1/jobs/employer/tags/{name}:
+ *   patch:
+ *     summary: Rename a tag on all of the employer's jobs
+ *     tags: [Jobs]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: name
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, maxLength: 40 }
+ *     responses:
+ *       200: { description: Tag renamed }
+ *       404: { description: Tag not found }
+ *   delete:
+ *     summary: Remove a tag from all of the employer's jobs (the jobs are kept)
+ *     tags: [Jobs]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: name
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: Tag removed }
+ *       404: { description: Tag not found }
+ */
+router.patch('/employer/tags/:name', requireAuth, requireRole('EMPLOYER'), validateRequest(renameTagSchema), renameMyTag);
+router.delete('/employer/tags/:name', requireAuth, requireRole('EMPLOYER'), deleteMyTag);
 
 /**
  * @swagger

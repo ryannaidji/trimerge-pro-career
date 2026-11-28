@@ -18,6 +18,7 @@ authentication (`requireAuth`), role (`requireRole`) and ownership (in the servi
 | Employer profile | `POST /employers`, `GET/PUT /employers/me` | ✔ | EMPLOYER | own profile |
 | Employer profile by id | `GET /employers/:id` | ✔ | any | public company info |
 | Jobs | `POST /jobs`, `GET /jobs/employer/*` | ✔ | EMPLOYER | own jobs |
+| Jobs | `PATCH/DELETE /jobs/employer/tags/:name` | ✔ | EMPLOYER | own jobs only (`employerId` filter); tags are `select: false`, never returned by public, candidate or admin job responses |
 | Jobs | `PUT/DELETE /jobs/:id` | ✔ | EMPLOYER | `job.employerId === user` |
 | Jobs | `GET /jobs`, `GET /jobs/:id` | ✔ | any | – |
 | Public jobs | `GET /public/jobs`, `GET /public/jobs/:id` | – | – | open jobs only |

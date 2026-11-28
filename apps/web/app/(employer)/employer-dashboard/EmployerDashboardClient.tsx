@@ -4,17 +4,16 @@ import { fetchLocations } from '@/app/util/locations';
 
 import { useEffect, useMemo, useState } from 'react';
 import CompanyLogoUploader from '@/app/components/ui/CompanyLogoUploader';
-import EmployerOverview from '@/app/components/ui/EmployerOverview';
 import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EmployerPageHeader } from '../employer/EmployerShell';
-import { Pencil, Plus, Trash2, Users } from 'lucide-react';
+import EmployerJobsTable from '../employer/jobs/EmployerJobsTable';
+import { Pencil, Plus } from 'lucide-react';
 import { useUser } from '@/contexts/userContext/userContext';
 import useGetEmployer from '@/hooks/useGetEmployer';
 import { useGetJobs } from '@/hooks/useGetJobs';
 import { useUpdateEmployerProfile } from '@/hooks/useUpdateEmployerProfile';
 import { useUpdateJob } from '@/hooks/useUpdateJob';
-import { useDeleteJob } from '@/hooks/useDeleteJob';
 import JobPostWizard, { type WizardJob } from './JobPostWizard';
 import { Select } from '../../components/ui/Select';
 import { COMPANY_INDUSTRY_OPTIONS, COMPANY_SIZE_OPTIONS } from '../../(authentication)/(recruiterAuth)/recruiter-information/step-one/constants';
@@ -66,9 +65,7 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
   const [loadingJobs, setLoadingJobs] = useState(true);
   const { update: updateProfile, loading: updateLoading, error: updateError } = useUpdateEmployerProfile();
   const { updateJob, loading: updatingJob, error: updateJobError, setError: setUpdateJobError } = useUpdateJob();
-  const { deleteJob, loading: deletingJob } = useDeleteJob();
   const [refreshKey, setRefreshKey] = useState(0);
-  const [appCounts, setAppCounts] = useState<Record<string, number>>({});
   // ?new=1 (e.g. from Browse Jobs) opens the job-post wizard directly
   // /employer/jobs/new (Create new) opens the job-post wizard directly; ?new=1 is kept for old links
   const [showCreateModal, setShowCreateModal] = useState(() => openWizard || searchParams.get('new') === '1');
@@ -83,7 +80,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
   const [editStatesForCountry, setEditStatesForCountry] = useState<string[] | null>(null);
   const [editCitiesForState, setEditCitiesForState] = useState<string[] | null>(null);
   const [editingJob, setEditingJob] = useState<JobRecord | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editJobForm, setEditJobForm] = useState({
     title: '',
     description: '',
@@ -169,29 +165,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
     if (!selectedJobId) return employerJobs[0] ?? null;
     return employerJobs.find((job) => String(job.id ?? job._id ?? '') === selectedJobId) ?? employerJobs[0] ?? null;
   }, [employerJobs, selectedJobId]);
-
-  useEffect(() => {
-    if (employerJobs.length === 0) return;
-    const token = typeof window !== 'undefined' ? localStorage.getItem('tm_token') : null;
-    Promise.all(
-      employerJobs.map(async (job) => {
-        const id = String(job.id ?? job._id ?? '');
-        if (!id) return [id, 0] as const;
-        try {
-          const res = await fetch(
-            `${API_URL}/api/v1/applications/job/${encodeURIComponent(id)}?page=1&limit=100`,
-            { headers: { Authorization: token ? `Bearer ${token}` : '' } }
-          );
-          if (!res.ok) return [id, 0] as const;
-          const data = await res.json().catch(() => ({}));
-          const count = data?.total ?? data?.pagination?.total ?? (Array.isArray(data?.applications) ? data.applications.length : 0);
-          return [id, count] as const;
-        } catch {
-          return [id, 0] as const;
-        }
-      })
-    ).then((entries) => setAppCounts(Object.fromEntries(entries)));
-  }, [employerJobs]);
 
   useEffect(() => {
     if (!userData) return;
@@ -330,19 +303,6 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
     }
   };
 
-  const handleSetJobStatus = async (id: string, status: 'OPEN' | 'CLOSED') => {
-    const ok = await updateJob(id, { status });
-    if (ok) setRefreshKey((k) => k + 1);
-  };
-
-  const handleDeleteConfirm = async (id: string) => {
-    const ok = await deleteJob(id);
-    if (ok) {
-      setConfirmDeleteId(null);
-      setRefreshKey((k) => k + 1);
-    }
-  };
-
   const handleSave = async () => {
     const needs = editForm.primaryHiringNeeds
       .split(',')
@@ -397,117 +357,29 @@ export function EmployerDashboard({ view, openWizard = false }: { view: Employer
   return (
     <>
       <div>
-          {/* Jobs tab */}
+          {/* Jobs tab: Indeed-style table with filters, counts, status and tags (phase 2) */}
           {activeTab === 'jobs' && (
             <div>
               <EmployerPageHeader
                 title="Jobs"
-                tabs={[{ href: '/employer/jobs', label: 'All jobs' }]}
+                tabs={[{ href: '/employer/jobs', label: 'All jobs' }, { href: '/employer/jobs/tags', label: 'Tags' }]}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => { setWizardJob(null); setShowCreateModal(true); }}
+                    className="tp-btn-primary"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                  >
+                    <Plus size={14} aria-hidden />
+                    Post a Job
+                  </button>
+                }
               />
-              <EmployerOverview />
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.1rem', gap: '0.75rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>Your job postings</h2>
-                <button
-                  type="button"
-                  onClick={() => { setWizardJob(null); setShowCreateModal(true); }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', flexShrink: 0 }}
-                >
-                  <Plus size={14} />
-                  Post a Job
-                </button>
-              </div>
-
-              {loadingJobs ? (
-                <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Loading jobs...</div>
-              ) : employerJobs.length === 0 ? (
-                <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)' }}>No employer jobs found yet.</div>
-              ) : (
-                <div style={{ display: 'grid', gap: '0.55rem' }}>
-                  {employerJobs.map((job, index) => {
-                    const jobId = String(job.id ?? job._id ?? `${index}`);
-                    const statusColors: Record<string, { bg: string; color: string }> = {
-                      OPEN: { bg: '#dcfce7', color: '#166534' },
-                      DRAFT: { bg: '#fef9c3', color: '#854d0e' },
-                      CLOSED: { bg: '#fee2e2', color: '#991b1b' },
-                    };
-                    const statusStyle = statusColors[String(job.status ?? '').toUpperCase()] ?? { bg: '#f1f5f9', color: '#475569' };
-                    const isConfirming = confirmDeleteId === jobId;
-
-                    return (
-                      <div key={jobId} className="emp-job-row" style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', padding: '0.85rem 1rem', background: 'white', borderRadius: '12px', border: '1px solid rgba(148,163,184,0.15)' }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>{job.title ?? 'Untitled job'}</span>
-                            <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '999px', background: statusStyle.bg, color: statusStyle.color, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                              {job.status ?? 'OPEN'}
-                            </span>
-                          </div>
-                          <div style={{ color: '#64748b', marginTop: '0.2rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span>{departmentLabel(job.department) || 'General'} · {job.location ?? 'Remote'}</span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <span style={{ width: '3px', height: '3px', borderRadius: '999px', background: '#cbd5e1', display: 'inline-block' }} />
-                              <Users size={11} />
-                              {appCounts[jobId] != null ? `${appCounts[jobId]} applicant${appCounts[jobId] === 1 ? '' : 's'}` : '—'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
-                          {isConfirming ? (
-                            <>
-                              <span style={{ fontSize: '0.8rem', color: '#991b1b', fontWeight: 700, whiteSpace: 'nowrap' }}>Delete?</span>
-                              <button type="button" onClick={() => setConfirmDeleteId(null)} style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', background: 'transparent', cursor: 'pointer', fontWeight: 600 }}>
-                                Cancel
-                              </button>
-                              <button type="button" onClick={() => handleDeleteConfirm(jobId)} disabled={deletingJob} style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem', borderRadius: '8px', border: 'none', background: '#991b1b', color: 'white', cursor: deletingJob ? 'not-allowed' : 'pointer', fontWeight: 600 }}>
-                                {deletingJob ? '…' : 'Delete'}
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                title="View applications"
-                                onClick={() => router.push(`/employer/candidates?jobId=${encodeURIComponent(jobId)}`)}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 600, padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#64748b', cursor: 'pointer' }}
-                              >
-                                <Users size={12} />
-                                Applications
-                              </button>
-                              {(job.status === 'OPEN' || job.status === 'CLOSED') && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSetJobStatus(jobId, job.status === 'OPEN' ? 'CLOSED' : 'OPEN')}
-                                  disabled={updatingJob}
-                                  style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.3)', background: 'transparent', cursor: 'pointer', fontWeight: 600 }}
-                                >
-                                  {job.status === 'OPEN' ? 'Close job' : 'Reopen job'}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                title="Edit job"
-                                onClick={() => openDraftForEdit(job)}
-                                style={{ padding: '0.38rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#64748b', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                title="Delete job"
-                                onClick={() => setConfirmDeleteId(jobId)}
-                                style={{ padding: '0.38rem', borderRadius: '8px', border: '1px solid rgba(254,202,202,0.5)', background: '#fff5f5', color: '#dc2626', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <EmployerJobsTable
+                refreshKey={refreshKey}
+                onEdit={(job) => openDraftForEdit(job as JobRecord)}
+                onChanged={() => setRefreshKey((k) => k + 1)}
+              />
             </div>
           )}
 

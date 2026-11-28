@@ -7,6 +7,9 @@ import {
 } from './job.constants';
 
 const departmentEnum = z.enum(ALL_DEPARTMENTS);
+
+// Employer tags: short private labels, compared without case
+export const tagName = z.string().trim().min(1).max(40);
 const employmentTypeEnum = z.enum(EMPLOYMENT_TYPES);
 
 const applicationSettingsSchema = z.object({
@@ -34,6 +37,7 @@ const wizardFields = {
   benefits: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
   screeningQuestions: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
   applicationSettings: applicationSettingsSchema.optional(),
+  tags: z.array(tagName).max(20).optional(),
 };
 
 export const createJobSchema = z.object({
@@ -76,6 +80,28 @@ export const listJobsQuerySchema = z.object({
   search: z.string().trim().optional(),
 });
 
+// GET /jobs/employer/my-jobs (employer portal jobs table)
+const JOB_STATUSES = ['OPEN', 'CLOSED', 'DRAFT'] as const;
+export const myJobsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  // One status or a comma-separated list, e.g. "OPEN,DRAFT"
+  status: z.string().trim().optional().transform((v, ctx) => {
+    if (!v) return undefined;
+    const list = [...new Set(v.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))];
+    const bad = list.filter((s) => !(JOB_STATUSES as readonly string[]).includes(s));
+    if (bad.length) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Unknown status: ${bad.join(', ')}` }); return z.NEVER; }
+    return list as (typeof JOB_STATUSES)[number][];
+  }),
+  search: z.string().trim().max(100).optional(),
+  location: z.string().trim().max(100).optional(),
+  tag: tagName.optional(),
+  sort: z.enum(['newest', 'oldest', 'title']).default('newest'),
+});
+
+export const renameTagSchema = z.object({ name: tagName });
+
+export type MyJobsQuery = z.infer<typeof myJobsQuerySchema>;
 export type CreateJobInput = z.infer<typeof createJobSchema>;
 export type UpdateJobInput = z.infer<typeof updateJobSchema>;
 export type ListJobsQuery = z.infer<typeof listJobsQuerySchema>;

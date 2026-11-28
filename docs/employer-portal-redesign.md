@@ -2,7 +2,7 @@
 
 **Author:** Ryan Naidji
 **Date:** 2026-11-28
-**Status:** Phase 1 done (shell and navigation); phases 2–5 to do
+**Status:** Phases 1–2 done (shell, navigation, Home and Jobs); phases 3–5 to do
 
 ## Source
 
@@ -110,3 +110,37 @@ Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge int
 - The site navbar is hidden on `/employer/*` because the shell has its own top bar.
 - `/employer-dashboard` now redirects: `?tab=applications&jobId=…` → `/employer/candidates?jobId=…`, `?tab=company` → `/employer/company`, `?new=1` → `/employer/jobs/new`, anything else → `/employer`.
 - Employers land on `/employer` after login (`RouteGuards` home page).
+
+## Phase 2: what was built
+
+### Jobs table (`/employer/jobs`, `app/(employer)/employer/jobs/EmployerJobsTable.tsx`)
+
+| Indeed | TriMerge |
+|---|---|
+| Filters: Status, Title, Location, result count | Search by job title, status pills (Open / Closed / Draft, `aria-pressed`), location, tag, sort (newest, oldest, title), result count, "Clear filters" |
+| Columns: Job title, Candidates (All · New · Matches), Date posted, Job status, `⋯` | Job title (link to its candidates, department, location, tags), Candidates (All · New, links), Date posted (relative and full date), Job status (Open / Closed select), Edit and `⋯` (Manage tags, Delete job) |
+| Draft: "Your job post is incomplete → Finish posting" | Same: drafts show the note and a "Finish posting" button that reopens the wizard |
+| Pagination | 20 jobs per page, Previous / Next, "Showing x–y of N" |
+| Sponsored plan, Assignee, Starred | Not built: TriMerge has no paid plans and one recruiter per employer account |
+
+On phones each row becomes a card with the column name above each value; explicit ARIA table roles keep the table readable by screen readers.
+
+### Tags (`/employer/jobs/tags`)
+
+- Private labels to group jobs (for example by contract or client), added from a job's `⋯ › Manage tags` (up to 20 per job, 40 characters each, duplicates merged without case).
+- The Tags page lists each tag with its number of jobs (link to the filtered table) and last use; tags can be renamed (merged if the new name exists) or deleted (the jobs are kept).
+- Privacy: `tags` is `select: false` in the Job model, so public listings, job details, recommendations and admin responses never include it; only the employer's own queries ask for `+tags`.
+
+### API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/jobs/employer/my-jobs` | Now takes `page`, `limit` (≤100, default 20), `status` (comma list), `search` (title), `location`, `tag`, `sort` (`newest`, `oldest`, `title`); each job includes `candidates.total` and `candidates.new` (PENDING applications) from one aggregation |
+| `GET /api/v1/jobs/employer/tags` | Tags with job counts |
+| `PATCH /api/v1/jobs/employer/tags/:name` | Rename a tag on all of the employer's jobs (`{ "name": "…" }`) |
+| `DELETE /api/v1/jobs/employer/tags/:name` | Remove a tag from all of the employer's jobs |
+| `PUT /api/v1/jobs/:id` | Accepts `tags` |
+
+Home (`/employer`) now gets its "Recent job activity" counts from `my-jobs` (one request instead of one per job).
+
+Tests: `apps/api/tests/employer-jobs-table.test.ts` (query parsing, tag rules), 11 new workflow checks in `scripts/e2e-workflows.mjs` (tags, filters, counts, privacy, rename, delete, access control), Playwright test "jobs table filters, counts and private tags".
