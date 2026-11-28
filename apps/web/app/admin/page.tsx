@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_URL } from "@/app/util/apiUrl";
+import RecruiterInvitations from "./RecruiterInvitations";
 
 type AdminUser = {
   _id: string;
@@ -74,7 +75,7 @@ function Pager({ p, onPage }: { p: Pagination | null; onPage: (page: number) => 
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<"users" | "jobs">("users");
+  const [tab, setTab] = useState<"users" | "jobs" | "invitations">("users");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   // Users state
@@ -147,7 +148,7 @@ export default function AdminDashboardPage() {
       return;
     }
     if (tab === "users") loadUsers();
-    else loadJobs();
+    else if (tab === "jobs") loadJobs();
     // Reload when the tab or a filter select changes; text search runs on submit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, userType, userStatus, jobStatus]);
@@ -183,7 +184,7 @@ export default function AdminDashboardPage() {
     }
   }
 
-  const tabBtn = (key: "users" | "jobs", label: string) => (
+  const tabBtn = (key: "users" | "jobs" | "invitations", label: string) => (
     <button
       type="button"
       role="tab"
@@ -200,12 +201,13 @@ export default function AdminDashboardPage() {
       <header>
         <div className="tp-kicker">Administration</div>
         <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", margin: "0.3rem 0 0" }}>Admin Dashboard</h1>
-        <p style={{ color: "var(--tp-muted)", marginTop: "0.4rem" }}>Manage accounts and moderate job postings.</p>
+        <p style={{ color: "var(--tp-muted)", marginTop: "0.4rem" }}>Manage accounts, invite TriMerge recruiters and moderate job postings.</p>
       </header>
 
       <div role="tablist" aria-label="Admin sections" style={{ display: "flex", gap: "0.5rem" }}>
         {tabBtn("users", "Users")}
         {tabBtn("jobs", "Jobs")}
+        {tabBtn("invitations", "Recruiter invitations")}
       </div>
 
       <div aria-live="polite">
@@ -217,7 +219,9 @@ export default function AdminDashboardPage() {
       </div>
 
       <section className="tp-card" style={{ padding: "1.25rem", overflowX: "auto" }}>
-        {tab === "users" ? (
+        {tab === "invitations" ? (
+          <RecruiterInvitations onMessage={setMessage} />
+        ) : tab === "users" ? (
           <>
             <form onSubmit={(e) => { e.preventDefault(); loadUsers(1); }} style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem", marginBottom: "1rem" }}>
               <label className="sr-only" htmlFor="user-search">Search users</label>

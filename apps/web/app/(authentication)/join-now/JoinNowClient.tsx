@@ -20,8 +20,8 @@ export default function JoinNowClient() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [terms, setTerms] = useState(false);
     const [updates, setUpdates] = useState(false);
-    // "Post a Position" links here with ?role=recruiter
-    const [role, setRole] = useState<'Candidate' | 'Recruiter'>(searchParams?.get('role') === 'recruiter' ? 'Recruiter' : 'Candidate');
+    // Public sign-up is for candidates only: TriMerge recruiter accounts are created by invitation (/accept-invite)
+    const role = 'Candidate' as const;
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [localError, setLocalError] = useState<string | null>(null);
@@ -125,19 +125,10 @@ export default function JoinNowClient() {
                     </div>
                 </div>
 
-                <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.45rem' }}>
-                    <legend style={{ fontWeight: 800, color: 'var(--tp-ink)', padding: 0, marginBottom: '0.45rem' }}>I am</legend>
-                    <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
-                        <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            <input type='radio' name='role' checked={role === 'Candidate'} onChange={() => setRole('Candidate')} />
-                            Looking for a job
-                        </label>
-                        <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            <input type='radio' name='role' checked={role === 'Recruiter'} onChange={() => setRole('Recruiter')} />
-                            Hiring (employer)
-                        </label>
-                    </div>
-                </fieldset>
+                <p style={{ margin: 0, color: 'var(--tp-muted)', fontSize: '0.92rem' }}>
+                    Are you a TriMerge recruiter? Recruiter accounts are created by invitation. Contact{' '}
+                    <a href='mailto:careers@trimergeconsulting.com'>careers@trimergeconsulting.com</a>.
+                </p>
 
                 <div style={{ display: 'grid', gap: '1rem' }}>
                     <label style={{ display: 'grid', gap: '0.45rem' }}>

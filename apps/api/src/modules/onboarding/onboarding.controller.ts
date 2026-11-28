@@ -66,20 +66,3 @@ export const saveCandidateStep3 = async (req: Request, res: Response, next: Next
   }
 };
 
-export const saveRecruiterStep2 = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const result = await onboardingService.saveRecruiterStep2(req.user!.userId, req.body);
-    res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const saveRecruiterStep3 = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const result = await onboardingService.saveRecruiterStep3(req.user!.userId, req.body);
-    res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-};

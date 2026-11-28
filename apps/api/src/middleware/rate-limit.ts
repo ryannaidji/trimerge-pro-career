@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { Request } from 'express';
 import { env } from '../config/env';
@@ -17,7 +18,12 @@ export const authLimiter = rateLimit({
   skip,
   keyGenerator: (req: Request) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    return `${req.ip ?? ''}:${email}`;
+    // Invitation endpoints send a token instead of an email: count per invitation, so recruiters
+    // behind the same office IP do not share one budget (the token itself is 256 random bits)
+    const token = !email && typeof req.body?.token === 'string'
+      ? crypto.createHash('sha256').update(req.body.token).digest('hex').slice(0, 16)
+      : '';
+    return `${req.ip ?? ''}:${email || token}`;
   },
   message: { message: 'Too many attempts. Please wait 15 minutes and try again.' },
 });

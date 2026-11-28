@@ -17,7 +17,7 @@ export default function robots(): MetadataRoute.Robots {
         "/talent-search",
         "/applications",
         "/personal-information",
-        "/recruiter-information",
+        "/accept-invite",
         "/change-password",
         "/reset-password",
         "/profile",

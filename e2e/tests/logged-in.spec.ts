@@ -3,6 +3,9 @@
 // (console email driver), so this needs the local Docker stack.
 // Author: Ryan Naidji
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -35,7 +38,7 @@ function readOtp(email: string) {
   return logs.split('[email:console]').filter((b) => b.includes(`To: ${email}`)).at(-1)?.match(/code is: (\d+)/)?.[1];
 }
 
-async function signUp(email: string, fullName: string, role: 'Candidate' | 'Recruiter') {
+async function signUp(email: string, fullName: string, role: 'Candidate') {
   await api('/api/v1/onboarding/register', { method: 'POST', body: { fullName, email, password, confirmPassword: password, role, agreeToTerms: true } });
   await api('/api/v1/onboarding/verify-email', { method: 'POST', body: { email, otp: readOtp(email) } });
   return (await api('/api/v1/auth/login', { method: 'POST', body: { email, password } })).data;
@@ -43,10 +46,30 @@ async function signUp(email: string, fullName: string, role: 'Candidate' | 'Recr
 
 const sessions: Record<string, { accessToken: string; refreshToken?: string; user: Record<string, unknown> }> = {};
 
+// Employer accounts are TriMerge recruiters created by invitation (admin invites, the recruiter accepts)
+async function inviteRecruiter(email: string, fullName: string, adminToken: string) {
+  const inv = await api('/api/v1/invitations', { method: 'POST', token: adminToken, body: { email } });
+  const token = new URL(inv.data.inviteUrl).searchParams.get('token');
+  return (await api('/api/v1/invitations/accept', { method: 'POST', body: { token, fullName, password, confirmPassword: password, agreeToTerms: true } })).data;
+}
+
+// One admin login shared by every test worker for 10 minutes: logins are rate limited (10 per 15 minutes
+// per IP and email), and each worker runs this setup. Cached outside the repository.
+async function adminSession() {
+  const file = path.join(os.tmpdir(), 'trimerge-e2e-admin-session.json');
+  try {
+    const cached = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (Date.now() - cached.at < 10 * 60_000 && cached.session?.accessToken) return cached.session;
+  } catch { /* no cache yet */ }
+  const session = (await api('/api/v1/auth/login', { method: 'POST', body: { email: admin.email, password: admin.password } })).data;
+  if (!session?.accessToken) throw new Error(`Admin login failed: ${JSON.stringify(session)}`);
+  fs.writeFileSync(file, JSON.stringify({ at: Date.now(), session }));
+  return session;
+}
+
 test.beforeAll(async () => {
-  const emp = await signUp(employer.email, employer.name, 'Recruiter');
-  await api('/api/v1/onboarding/recruiter/step-2', { method: 'POST', token: emp.accessToken, body: { companyName: 'TriMerge', industry: 'Government', location: 'Orlando, FL', yourRole: 'HR Manager' } });
-  await api('/api/v1/onboarding/recruiter/step-3', { method: 'POST', token: emp.accessToken, body: { companyOverview: 'We support county programs.', benefitsAndOpportunities: 'Training and hybrid work.', primaryHiringNeeds: 'Analysts' } });
+  sessions.admin = await adminSession();
+  const emp = await inviteRecruiter(employer.email, employer.name, sessions.admin.accessToken);
   const job = await api('/api/v1/jobs', { method: 'POST', token: emp.accessToken, body: { title: jobTitle, description: 'Manage federal and state grant reporting.', department: 'OPERATIONS', employmentType: 'FULL_TIME', status: 'OPEN', skills: ['Grants Management', 'Excel'], location: 'Orlando, FL' } });
   const jobId = job.data?.job?.id || job.data?.job?._id || job.data?.id;
   await api('/api/v1/jobs', { method: 'POST', token: emp.accessToken, body: { title: cityJob, description: 'Coordinate emergency planning.', department: 'EMERGENCY_MANAGEMENT', employmentType: 'CONTRACT', status: 'OPEN', skills: ['FEMA'], location: 'Tallahassee, Florida, United States' } });
@@ -60,7 +83,6 @@ test.beforeAll(async () => {
   // Log in again so the stored user reflects the completed onboarding
   sessions.employer = (await api('/api/v1/auth/login', { method: 'POST', body: { email: employer.email, password } })).data;
   sessions.candidate = (await api('/api/v1/auth/login', { method: 'POST', body: { email: candidate.email, password } })).data;
-  sessions.admin = (await api('/api/v1/auth/login', { method: 'POST', body: { email: admin.email, password: admin.password } })).data;
 });
 
 async function signIn(page: Page, role: string) {
@@ -159,10 +181,10 @@ test('admin: settings has no delete-account form', async ({ page }) => {
 
 // Page access by account type (#73, #75-#80): [role, pages opened, where they must land]
 const accessRules: [string, string[], RegExp][] = [
-  ['candidate', ['/employer', '/employer/jobs', '/talent-search', '/recruiter-information/step-one', '/login', '/join-now'], /\/browse-jobs$/],
+  ['candidate', ['/employer', '/employer/jobs', '/talent-search', '/login', '/join-now'], /\/browse-jobs$/],
   ['employer', ['/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/personal-information/step-one', '/login'], /\/employer$/],
-  ['admin', ['/employer', '/personal-information/step-one', '/recruiter-information/step-one', '/join-now'], /\/admin$/],
-  ['visitor', ['/settings', '/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/employer', '/employer/candidates', '/talent-search', '/personal-information/step-one', '/recruiter-information/step-one'], /\/login$/],
+  ['admin', ['/employer', '/personal-information/step-one', '/join-now'], /\/admin$/],
+  ['visitor', ['/settings', '/applications', '/saved-jobs', '/recommended-jobs', '/profile', '/employer', '/employer/candidates', '/talent-search', '/personal-information/step-one'], /\/login$/],
 ];
 
 for (const [role, paths, landing] of accessRules) {
@@ -204,6 +226,36 @@ test('employer: help assistant starts in Employer mode (#81)', async ({ page }) 
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: /Ask TriMerge/ }).last().click();
   await expect(page.getByRole('button', { name: 'Post jobs' })).toBeVisible();
+});
+
+test('admin invites a TriMerge recruiter who sets a password and lands in the portal', async ({ page }) => {
+  const email = `pw.invited.${Date.now()}.${test.info().project.name}@example.test`;
+  await signIn(page, 'admin');
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Recruiter invitations' }).click();
+  await page.getByLabel('Email *').fill(email);
+  await page.getByLabel('First name').fill('Ivy');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  const link = await page.getByLabel('Invitation link').inputValue();
+  await expect(page.getByRole('cell', { name: email, exact: true })).toBeVisible();
+  await expectAccessible(page);
+  // The invited recruiter opens the link (signed out)
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ''));
+  await expect(page.getByText(`Your account will use ${email}.`)).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Full name').fill('Ivy Recruiter');
+  await page.getByLabel('Password (at least 12 characters)').fill(password);
+  await page.getByLabel('Confirm password').fill(password);
+  await page.getByRole('checkbox').check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Create my account' }).click();
+  await expect(page).toHaveURL(/\/employer$/, { timeout: 20_000 });
+});
+
+test('public sign-up is for candidates only', async ({ page }) => {
+  await page.goto('/join-now');
+  await expect(page.getByText('Recruiter accounts are created by invitation', { exact: false })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Hiring/ })).toHaveCount(0);
 });
 
 test('employer portal top bar: Help, Notifications, account and Ask TriMerge', async ({ page }) => {
@@ -283,20 +335,6 @@ async function advanceWizard(page: Page, stopAt = 'Review') {
   }
   throw new Error(`Wizard never reached "${stopAt}"`);
 }
-
-test('visitor: employer sign-up from the recruiter link (#87)', async ({ page }) => {
-  const email = `pw.newemployer.${Date.now()}.${test.info().project.name}@example.test`;
-  await page.goto('/join-now?role=recruiter');
-  await expect(page.getByRole('radio', { name: 'Hiring (employer)' })).toBeChecked();
-  await page.getByPlaceholder('Full name *').fill('Nia Employer');
-  await page.getByPlaceholder('Email *').fill(email);
-  await page.getByPlaceholder('Password *', { exact: true }).fill(password);
-  await page.getByPlaceholder('Confirm password *').fill(password);
-  await page.locator('#terms').check();
-  const [request] = await Promise.all([page.waitForRequest((r) => r.url().includes('/onboarding/register')), page.getByRole('button', { name: 'Create account' }).click()]);
-  expect(JSON.parse(request.postData() || '{}').role).toBe('Recruiter');
-  await expect(page).toHaveURL(/email-sent.*role=Recruiter/, { timeout: 20_000 });
-});
 
 test('visitor: sign-up form explains the 12-character password rule (#91)', async ({ page }) => {
   await page.goto('/join-now');
@@ -417,15 +455,6 @@ test('visitor: load more reaches every job (#92)', async ({ page }) => {
 test('candidate: onboarding pages are accessible', async ({ page }) => {
   await signIn(page, 'candidate');
   for (const path of ['/personal-information/step-one', '/personal-information/step-two']) {
-    await page.goto(path);
-    await expect(page.locator('h1').first()).toBeVisible();
-    await expectAccessible(page);
-  }
-});
-
-test('employer: onboarding pages are accessible', async ({ page }) => {
-  await signIn(page, 'employer');
-  for (const path of ['/recruiter-information/step-one', '/recruiter-information/step-two']) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     await expectAccessible(page);

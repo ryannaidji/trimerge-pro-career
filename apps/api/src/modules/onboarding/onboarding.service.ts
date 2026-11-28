@@ -5,7 +5,6 @@ import { env } from '../../config/env';
 import { UserModel } from '../users/user.model';
 import { OtpCodeModel } from '../auth/otp-code.model';
 import { CandidateProfileModel } from '../candidates/candidate.model';
-import { EmployerProfileModel } from '../employers/employer.model';
 import { RefreshTokenModel } from '../auth/refresh-token.model';
 import { generateOtp } from '../../utils/generate-otp';
 import { generateTokens } from '../../utils/generate-tokens';
@@ -15,8 +14,6 @@ import {
   CandidateStep3Input,
   OnboardingRegisterInput,
   OnboardingVerifyEmailInput,
-  RecruiterStep2Input,
-  RecruiterStep3Input,
 } from './onboarding.schemas';
 
 function splitFullName(fullName: string): { firstName: string; lastName: string } {
@@ -38,7 +35,7 @@ function getOtpExpiryDate(): Date {
   return new Date(Date.now() + Number(env.OTP_EXPIRES_MINUTES) * 60000);
 }
 
-function getRefreshTokenExpiryDate(): Date {
+export function getRefreshTokenExpiryDate(): Date {
   let expiresMs = 0;
   const match = /^([0-9]+)([smhd])$/.exec(env.JWT_REFRESH_EXPIRES_IN);
 
@@ -81,6 +78,10 @@ async function invalidateUnusedVerificationOtps(userId: string | object): Promis
 
 export const onboardingService = {
   async register(input: OnboardingRegisterInput) {
+    // Employer accounts are TriMerge recruiters created by invitation (modules/invitations)
+    if (input.role !== 'Candidate') {
+      throw new AppError('Employer accounts are created by invitation from TriMerge.', 403);
+    }
     const existing = await UserModel.findOne({ email: input.email });
     if (existing) {
       throw new AppError('User already exists', 409);
@@ -306,69 +307,4 @@ export const onboardingService = {
     };
   },
 
-  async saveRecruiterStep2(userId: string, input: RecruiterStep2Input) {
-    const user = await UserModel.findById(userId);
-    if (!user) throw new AppError('User not found', 404);
-    if (user.accountType !== 'EMPLOYER') throw new AppError('Forbidden', 403);
-    if (!user.isVerified) throw new AppError('Email must be verified before continuing onboarding', 403);
-
-    const profile = await EmployerProfileModel.findOneAndUpdate(
-      { userId },
-      {
-        $set: {
-          companyName: input.companyName,
-          contactPhone: input.phoneNumber,
-          companyWebsite: input.companyWebsite,
-          industry: input.industry,
-          companySize: input.companySize,
-          location: input.location,
-          yourRole: input.yourRole,
-          jobTitle: input.jobTitle,
-        },
-      },
-      { new: true, upsert: true }
-    );
-
-    user.onboardingStep = Math.max(user.onboardingStep ?? 1, 2);
-    user.profile.companyName = input.companyName;
-    user.profile.phone = input.phoneNumber ?? user.profile.phone;
-    await user.save();
-
-    return {
-      message: 'Recruiter onboarding step 2 saved successfully.',
-      onboardingStep: user.onboardingStep,
-      profile,
-    };
-  },
-
-  async saveRecruiterStep3(userId: string, input: RecruiterStep3Input) {
-    const user = await UserModel.findById(userId);
-    if (!user) throw new AppError('User not found', 404);
-    if (user.accountType !== 'EMPLOYER') throw new AppError('Forbidden', 403);
-    if (!user.isVerified) throw new AppError('Email must be verified before continuing onboarding', 403);
-
-    const profile = await EmployerProfileModel.findOneAndUpdate(
-      { userId },
-      {
-        $set: {
-          companyOverview: input.companyOverview,
-          benefitsAndOpportunities: input.benefitsAndOpportunities,
-          primaryHiringNeeds: normalizePrimaryHiringNeeds(input.primaryHiringNeeds),
-          about: input.companyOverview,
-        },
-      },
-      { new: true, upsert: true }
-    );
-
-    user.onboardingStep = 3;
-    user.onboardingCompleted = true;
-    await user.save();
-
-    return {
-      message: 'Recruiter onboarding completed successfully.',
-      onboardingStep: user.onboardingStep,
-      onboardingCompleted: user.onboardingCompleted,
-      profile,
-    };
-  },
 };
