@@ -13,7 +13,8 @@ export default async function EmployerDashboardRedirect({
   const jobId = first(params.jobId);
 
   if (tab === 'applications') redirect(jobId ? `/employer/candidates?jobId=${encodeURIComponent(jobId)}` : '/employer/candidates');
-  if (tab === 'company') redirect('/employer/company');
+  // The company profile page was removed: TriMerge is the only company on the platform
+  if (tab === 'company') redirect('/employer');
   if (first(params.new) === '1') redirect('/employer/jobs/new');
   if (tab === 'jobs') redirect('/employer/jobs');
   redirect('/employer');

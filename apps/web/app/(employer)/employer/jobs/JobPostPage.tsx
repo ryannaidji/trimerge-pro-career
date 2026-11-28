@@ -7,13 +7,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authFetch } from "@/app/util/session";
-import useGetEmployer from "@/hooks/useGetEmployer";
 import JobPostWizard, { type WizardJob } from "../../employer-dashboard/JobPostWizard";
 
 export default function JobPostPage({ jobId }: { jobId?: string }) {
   const router = useRouter();
-  const { data: employer } = useGetEmployer();
-  const companyName = String((employer as { profile?: { companyName?: string } } | null)?.profile?.companyName ?? "Your company");
+  // TriMerge is the only company on the platform
+  const companyName = "TriMerge";
   const [previousJobs, setPreviousJobs] = useState<WizardJob[] | null>(null);
   const [job, setJob] = useState<WizardJob | null | undefined>(jobId ? undefined : null);
   const [error, setError] = useState<string | null>(null);

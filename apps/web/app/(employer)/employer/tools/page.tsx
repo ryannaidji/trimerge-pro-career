@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Building2, FileText, Settings, UserSearch } from "lucide-react";
+import { ArrowRight, FileText, Settings, UserSearch } from "lucide-react";
 import { EmployerPageHeader } from "../EmployerShell";
 
 export const metadata: Metadata = { title: "Tools" };
@@ -8,7 +8,6 @@ export const metadata: Metadata = { title: "Tools" };
 const TOOLS = [
   { icon: FileText, title: "Job description assistant", text: "Draft a job description from the job title and check it for biased wording. Available in the job-post wizard.", href: "/employer/jobs/new", cta: "Create a job post" },
   { icon: UserSearch, title: "Talent search", text: "Find candidates by role, skills and location among profiles visible to employers.", href: "/employer/talent-search", cta: "Search candidates" },
-  { icon: Building2, title: "Company profile", text: "Update your company details and logo shown on your job posts.", href: "/employer/company", cta: "Edit company profile" },
   { icon: Settings, title: "Account settings", text: "Change your password or delete your account.", href: "/settings", cta: "Open settings" },
 ];
 

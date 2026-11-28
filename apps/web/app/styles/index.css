@@ -603,12 +603,16 @@ select:focus-visible,
 .emp-rail-toggle { background: transparent; border: none; color: #fff; padding: 0.55rem; border-radius: 8px; cursor: pointer; display: flex; align-items: center; width: 40px; justify-content: center; }
 .emp-rail-toggle:hover, .emp-rail-link:hover { background: rgba(255,255,255,0.12); }
 .emp-rail-create { display: flex; align-items: center; gap: 0.75rem; background: #fff; color: #2d2d2d; border-radius: 8px; padding: 0.55rem 0.6rem; margin: 0.25rem 0 0.5rem; text-decoration: none; font-weight: 700; white-space: nowrap; }
-.emp-rail-create.is-active { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.emp-rail-create.is-active { box-shadow: inset 0 0 0 2px #1d4ed8; }
 .emp-rail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .emp-rail-link { display: flex; align-items: center; gap: 0.75rem; color: #fff; text-decoration: none; padding: 0.55rem 0.6rem; border-radius: 8px; white-space: nowrap; font-size: 0.92rem; }
 .emp-rail-link.is-active { background: #595959; font-weight: 700; }
-.emp-rail-label { opacity: 0; transition: opacity 0.12s ease; }
-.emp-rail--open .emp-rail-label { opacity: 1; }
+.emp-rail { overflow-x: clip; }
+.emp-rail-label { display: none; }
+.emp-rail--open .emp-rail-label { display: inline; }
+.emp-rail:not(.emp-rail--open) .emp-rail-link, .emp-rail:not(.emp-rail--open) .emp-rail-create { justify-content: center; padding-left: 0; padding-right: 0; }
+.emp-rail-toggle { align-self: center; }
+.emp-rail--open .emp-rail-toggle { align-self: flex-start; }
 .emp-rail svg { flex-shrink: 0; }
 .emp-rail :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 .emp-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -701,8 +705,7 @@ a.emp-job-title { text-decoration: underline; }
 .emp-danger-btn { padding: 0.6rem 1rem; border-radius: 10px; border: none; background: #b91c1c; color: #fff; font-weight: 700; cursor: pointer; }
 
 /* Job-post wizard inside the employer portal (JobPostWizard.tsx) */
-.jc-page { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; max-width: 1100px; margin: 0 auto; }
-.jc-page .jc-top { border-radius: 14px 14px 0 0; }
+.jc-page { max-width: 1100px; margin: 0 auto; }
 
 /* Employer candidates (phase 3) */
 .emp-field-label { display: block; font-size: 0.78rem; font-weight: 700; color: #334155; margin-bottom: 0.25rem; }

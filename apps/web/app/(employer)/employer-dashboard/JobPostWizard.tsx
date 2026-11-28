@@ -402,10 +402,9 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
   return (
     <section className="jc-page" aria-label="Job post form">
       {/* Title row */}
-      <div className="jc-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.75rem', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
+      <div className="jc-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '1rem' }}>
         <div>
-          <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{companyName}</p>
-          <h1 style={{ margin: '0.1rem 0 0', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>
+          <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#0f172a' }}>
             {editingJob ? (form.status === 'DRAFT' ? 'Finish your job post' : 'Edit job post') : 'Create a job post'}
           </h1>
         </div>
@@ -415,7 +414,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       </div>
 
       {/* Progress */}
-      <div style={{ padding: '0.75rem 1.75rem', borderBottom: '1px solid rgba(148,163,184,0.14)' }}>
+      <div style={{ paddingBottom: '0.5rem' }}>
         <div style={{ maxWidth: 860, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#475569', marginBottom: '0.4rem' }}>
             <strong style={{ color: '#0f172a' }}>{STEPS[step]}</strong>
@@ -428,7 +427,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       </div>
 
       {/* Step content */}
-      <div className="jc-content" style={{ padding: '2rem 1.75rem', background: '#f8fafc', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+      <div className="jc-content" style={{ padding: '1.5rem 0 2rem', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
         <div style={{ width: '100%', maxWidth: wide ? 900 : 620 }}>
 
           {step === 0 && (
@@ -764,7 +763,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
 
       {/* Footer navigation */}
       {/* Sticks to the bottom of the window while the step scrolls */}
-      <div className="jc-footer" style={{ position: 'sticky', bottom: 0, zIndex: 5, background: 'white', display: 'flex', alignItems: 'center', padding: '0.9rem 1.75rem', borderTop: '1px solid rgba(148,163,184,0.18)', gap: '0.75rem', flexWrap: 'wrap', borderRadius: '0 0 14px 14px' }}>
+      <div className="jc-footer" style={{ position: 'sticky', bottom: 0, zIndex: 5, background: '#f8fafc', display: 'flex', alignItems: 'center', padding: '0.9rem 0', borderTop: '1px solid rgba(148,163,184,0.25)', gap: '0.75rem', flexWrap: 'wrap' }}>
         <span role="alert" style={{ color: '#b91c1c', fontWeight: 600, fontSize: '0.85rem', flex: 1 }}>{stepError || saveError || ''}</span>
         {step > firstStep && <button type="button" onClick={back} style={ghostBtn}>← Back</button>}
         {step < REVIEW

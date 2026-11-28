@@ -104,12 +104,11 @@ Each phase: `feat/*` branch on the fork, tests, docs, CHANGELOG entry, merge int
 | `/employer/talent-search` | Talent search (#41), same page as `/talent-search` |
 | `/employer/interviews` | Placeholder until phase 4 |
 | `/employer/analytics` | Key numbers; detailed analytics in phase 4 |
-| `/employer/tools` | Cards linking to the job description assistant, talent search, company profile and settings |
-| `/employer/company` | Company profile and logo (former Company tab), also in the account menu |
+| `/employer/tools` | Cards linking to the job description assistant, talent search and settings |
 
 - Shell: `app/(employer)/employer/EmployerShell.tsx` (dark icon rail that expands to labels, top bar with Help, Notifications (applications awaiting review, badge), the account menu and "Ask TriMerge" (opens the offline help assistant via `openAskTriMerge()`), `EmployerPageHeader` with pill sub-tabs). Styles: `.emp-*` in `app/styles/index.css`. On phones the rail becomes a horizontal bar at the top.
 - The site navbar is hidden on `/employer/*` because the shell has its own top bar.
-- `/employer-dashboard` now redirects: `?tab=applications&jobId=…` → `/employer/candidates?jobId=…`, `?tab=company` → `/employer/company`, `?new=1` → `/employer/jobs/new`, anything else → `/employer`.
+- `/employer-dashboard` now redirects: `?tab=applications&jobId=…` → `/employer/candidates?jobId=…`, `?tab=company` → `/employer` (the company profile page was removed: TriMerge is the only company), `?new=1` → `/employer/jobs/new`, anything else → `/employer`.
 - Employers land on `/employer` after login (`RouteGuards` home page).
 
 ## Phase 2: what was built
@@ -181,3 +180,7 @@ Search runs over at most 5,000 recent applications per request (enough for TriMe
 **Privacy fix:** `GET /api/v1/dashboard/employer/job/:jobId/candidate-matches` (not used by the website) returned every candidate profile with email and resume text and ignored the talent-search opt-out. It now follows the talent-search rules: visible, active candidates only, and only name, desired role, location, experience and skills.
 
 Tests: 13 workflow checks (pipeline, counts, search, marks, privacy, Interviewing, find candidates, access control, legacy matches privacy) and the Playwright test "hiring stages, private marks and find candidates".
+
+## Single company (Nov 28)
+
+TriMerge is the only company using the platform: every employer account is a TriMerge recruiter. The company profile page was removed and the job-post page shows no company name. Gerri mentioned a possible SaaS later (see `gerri-feedback-2026-11-13.md`); multi-company support would then need a `companyId` on users, jobs and applications.
