@@ -1,4 +1,4 @@
-export const AI_MATCH_PROMPT_VERSION = 'ai-match-v1.2-evidence-confidence';
+export const AI_MATCH_PROMPT_VERSION = 'ai-match-v1.3-provider-agnostic';
 
 export function buildAiMatchPrompt(input: {
   jobTitle: string;
@@ -84,5 +84,26 @@ ${input.candidateCoverLetter || 'Not provided'}
 
 CANDIDATE RESUME TEXT:
 ${input.candidateResumeText}
+
+OUTPUT FORMAT:
+Reply with one JSON object only, with exactly these keys:
+{
+  "overallScore": number 0-100,
+  "confidenceScore": number 0-100,
+  "confidenceReason": string,
+  "scoreBreakdown": { "skills": 0-100, "experience": 0-100, "education": 0-100, "seniority": 0-100, "locationFit": 0-100, "resumeQuality": 0-100, "coverLetterAlignment": 0-100 },
+  "matchedSkills": string[],
+  "missingSkills": string[],
+  "requiredSkillsMatched": string[],
+  "requiredSkillsMissing": string[],
+  "preferredSkillsMatched": string[],
+  "preferredSkillsMissing": string[],
+  "strengths": string[] (at most 5, short),
+  "concerns": string[] (at most 5, short),
+  "evidence": [{ "criterion": string, "matchLevel": "STRONG" | "MODERATE" | "WEAK" | "MISSING", "evidence": string, "source": "RESUME" | "COVER_LETTER" | "PROFILE" | "JOB_DESCRIPTION" | "INFERRED" }] (at most 10),
+  "recruiterSummary": string (at most 2 sentences, for the recruiter),
+  "detailedRecruiterAnalysis": string (one short paragraph),
+  "candidateMessage": string (neutral, no score)
+}
 `;
 }

@@ -5,6 +5,7 @@
 //   with counts, search and private interest marks (✓ / ? / ✗).
 // - Find candidates: people who applied to the employer's other jobs and fit the selected job
 //   (rule-based, no AI).
+// - AI ranking: one job's applicants ranked by an advisory AI match score (AiRanking.tsx).
 // A candidate opens on their own page (/employer/candidates/<applicationId>), like Indeed.
 // Data: GET /api/v1/applications/employer, GET /api/v1/applications/employer/find-candidates,
 //       PATCH /api/v1/applications/:id/interest.
@@ -15,11 +16,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { authFetch } from "@/app/util/session";
 import { EmployerPageHeader } from "../EmployerShell";
+import AiRanking, { AiScoreBadge } from "./AiRanking";
 import {
   InterestButtons, Item, STAGES, Stage, daysSince, fmtDate, rememberList, saveMark, stageLabel,
 } from "./candidateShared";
 
 type JobOption = { id: string; title: string; location?: string };
+type Tab = "manage" | "find" | "ai";
 const PAGE_SIZE = 20;
 
 function activity(item: Item) {
@@ -37,9 +40,10 @@ export default function CandidatesClient() {
   // Selecting a job only rewrites the URL (history.replaceState): after a direct page load with a query
   // string, useSearchParams did not follow later query-only changes, so it is not the source of truth.
   const urlJobId = params.get("jobId") ?? "";
-  const urlTab = params.get("tab") === "find" ? "find" : "manage";
+  const rawTab = params.get("tab");
+  const urlTab: Tab = rawTab === "find" || rawTab === "ai" ? rawTab : "manage";
   const [jobId, setJobId] = useState(urlJobId);
-  const [tab, setTab] = useState<"manage" | "find">(urlTab);
+  const [tab, setTab] = useState<Tab>(urlTab);
   const [seenUrl, setSeenUrl] = useState(`${urlJobId}|${urlTab}`);
   if (seenUrl !== `${urlJobId}|${urlTab}`) {
     setSeenUrl(`${urlJobId}|${urlTab}`);
@@ -58,18 +62,18 @@ export default function CandidatesClient() {
       .catch(() => setJobs([]));
   }, []);
 
-  const go = (next: { jobId?: string; tab?: "manage" | "find" }) => {
+  const go = (next: { jobId?: string; tab?: Tab }) => {
     const qs = new URLSearchParams();
     const j = next.jobId ?? jobId;
     const t = next.tab ?? tab;
     setJobId(j);
     setTab(t);
     if (j) qs.set("jobId", j);
-    if (t === "find") qs.set("tab", "find");
+    if (t !== "manage") qs.set("tab", t);
     window.history.replaceState(null, "", `${pathname}${qs.toString() ? `?${qs}` : ""}`);
   };
 
-  const tabHref = (t: string) => `/employer/candidates?${new URLSearchParams({ ...(jobId && { jobId }), ...(t === "find" && { tab: "find" }) })}`;
+  const tabHref = (t: Tab) => `/employer/candidates?${new URLSearchParams({ ...(jobId && { jobId }), ...(t !== "manage" && { tab: t }) })}`;
 
   return (
     <>
@@ -78,6 +82,7 @@ export default function CandidatesClient() {
         tabs={[
           { href: tabHref("manage"), label: "Manage candidates", active: tab === "manage" },
           { href: tabHref("find"), label: "Find candidates", active: tab === "find" },
+          { href: tabHref("ai"), label: "AI ranking", active: tab === "ai" },
         ]}
       />
 
@@ -98,8 +103,10 @@ export default function CandidatesClient() {
 
       {tab === "manage" ? (
         <ManageCandidates jobId={jobId} onNotice={setNotice} />
-      ) : (
+      ) : tab === "find" ? (
         <FindCandidates jobId={jobId} jobTitle={jobs.find((j) => j.id === jobId)?.title} />
+      ) : (
+        <AiRanking jobId={jobId} jobTitle={jobs.find((j) => j.id === jobId)?.title} />
       )}
     </>
   );
@@ -195,6 +202,7 @@ function ManageCandidates({ jobId, onNotice }: {
           <select aria-label="Sort candidates" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
             <option value="newest">Sort by: Apply date (newest)</option>
             <option value="oldest">Sort by: Apply date (oldest)</option>
+            <option value="ai">Sort by: AI match (best first)</option>
           </select>
         </label>
         <span role="status" className="emp-result-count">{items === null ? "Loading…" : `${total} candidate${total === 1 ? "" : "s"}`}</span>
@@ -249,6 +257,7 @@ function CandidateRow({ item, showJob, onOpen, onMark }: { item: Item; showJob: 
       </div>
       <div className="emp-cand-activity">
         <span className={`emp-stage-badge emp-stage-${item.status.toLowerCase()}`}>{activity(item)}</span>
+        {item.ai && <AiScoreBadge score={item.ai.score} />}
       </div>
       <div className="emp-cand-actions">
         <InterestButtons item={item} onMark={onMark} />

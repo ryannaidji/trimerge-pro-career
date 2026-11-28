@@ -34,6 +34,8 @@ export type Item = {
     skills: string[]; summary: string; phoneNumber?: string; linkedinUrl?: string; portfolioUrl?: string;
   };
   match?: { score: number; matchedSkills: string[]; appliedTo: string[] };
+  // Advisory AI match score, when the applicant has been scored
+  ai?: { score: number; recommendation: string } | null;
 };
 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });

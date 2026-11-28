@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import OpenAI from 'openai';
 import { Types } from 'mongoose';
 import { AppError } from '../../utils/app-error';
 import { CandidateProfileModel } from '../candidates/candidate.model';
@@ -13,33 +12,28 @@ import {
   EvidenceMatchLevel,
   EvidenceSource,
 } from './ai-match.types';
+import { generateJson, getLlmConfig, llmLabel } from './llm-client';
 
-const AI_MODEL = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
-const AI_MATCHING_ENABLED = process.env.AI_MATCHING_ENABLED !== 'false';
-// Hard cap on paid AI evaluations per calendar month (#33). Set the same limit as a
-// spending limit in the OpenAI dashboard; this cap stops calls before the bill does.
-const AI_MATCHING_MONTHLY_LIMIT = Number(process.env.AI_MATCHING_MONTHLY_LIMIT || 500);
+// Hard cap on AI evaluations per calendar month (#33). With a paid provider, also set the same
+// limit as a spending limit in the provider's dashboard; this cap stops calls before the bill does.
+const monthlyLimit = () => Number(process.env.AI_MATCHING_MONTHLY_LIMIT || 500);
 
-/** AI matching runs only when enabled AND a key is configured; otherwise it is skipped, never a 500. */
+/**
+ * AI matching is opt-in: it runs only when AI_MATCHING_ENABLED=true AND the LLM provider is
+ * configured (see llm-client.ts). Otherwise it is skipped, never a 500, and no API is called.
+ */
 export function isAiMatchingAvailable() {
-  return AI_MATCHING_ENABLED && Boolean(process.env.OPENAI_API_KEY);
+  return process.env.AI_MATCHING_ENABLED === 'true' && getLlmConfig().configured;
 }
 
-// Created on first use so the API can start without OPENAI_API_KEY (AI matching is optional)
-let openaiClient: OpenAI | null = null;
-function getOpenAI() {
-  openaiClient ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  return openaiClient;
-}
-
-function createHash(value: unknown) {
+export function createHash(value: unknown) {
   return crypto
     .createHash('sha256')
     .update(JSON.stringify(value ?? ''))
     .digest('hex');
 }
 
-function buildJobSnapshot(job: any) {
+export function buildJobSnapshot(job: any) {
   return {
     title: job.title,
     description: job.description,
@@ -50,6 +44,130 @@ function buildJobSnapshot(job: any) {
     department: job.department,
   };
 }
+
+// JSON Schema of the answer: enforced by Claude (structured outputs), described in the prompt for others
+const AI_MATCH_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    overallScore: {
+      type: 'number',
+    },
+    confidenceScore: {
+      type: 'number',
+    },
+    confidenceReason: {
+      type: 'string',
+    },
+    scoreBreakdown: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        skills: { type: 'number' },
+        experience: { type: 'number' },
+        education: { type: 'number' },
+        seniority: { type: 'number' },
+        locationFit: { type: 'number' },
+        resumeQuality: { type: 'number' },
+        coverLetterAlignment: { type: 'number' },
+      },
+      required: [
+        'skills',
+        'experience',
+        'education',
+        'seniority',
+        'locationFit',
+        'resumeQuality',
+        'coverLetterAlignment',
+      ],
+    },
+    matchedSkills: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    missingSkills: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    requiredSkillsMatched: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    requiredSkillsMissing: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    preferredSkillsMatched: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    preferredSkillsMissing: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    strengths: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    concerns: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    evidence: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          criterion: { type: 'string' },
+          matchLevel: {
+            type: 'string',
+            enum: ['STRONG', 'MODERATE', 'WEAK', 'MISSING'],
+          },
+          evidence: { type: 'string' },
+          source: {
+            type: 'string',
+            enum: [
+              'RESUME',
+              'COVER_LETTER',
+              'PROFILE',
+              'JOB_DESCRIPTION',
+              'INFERRED',
+            ],
+          },
+        },
+        required: ['criterion', 'matchLevel', 'evidence', 'source'],
+      },
+    },
+    recruiterSummary: {
+      type: 'string',
+    },
+    detailedRecruiterAnalysis: {
+      type: 'string',
+    },
+    candidateMessage: {
+      type: 'string',
+    },
+  },
+  required: [
+    'overallScore',
+    'confidenceScore',
+    'confidenceReason',
+    'scoreBreakdown',
+    'matchedSkills',
+    'missingSkills',
+    'requiredSkillsMatched',
+    'requiredSkillsMissing',
+    'preferredSkillsMatched',
+    'preferredSkillsMissing',
+    'strengths',
+    'concerns',
+    'evidence',
+    'recruiterSummary',
+    'detailedRecruiterAnalysis',
+    'candidateMessage',
+  ],
+};
 
 function getRecommendation(overallScore: number): AiRecommendation {
   if (overallScore >= 85) return 'STRONG_MATCH';
@@ -229,7 +347,7 @@ export const aiMatchService = {
 
     const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const usedThisMonth = await AiMatchEvaluationModel.countDocuments({ createdAt: { $gte: startOfMonth } });
-    if (usedThisMonth >= AI_MATCHING_MONTHLY_LIMIT) {
+    if (usedThisMonth >= monthlyLimit()) {
       await ApplicationModel.findByIdAndUpdate(applicationId, {
         $set: { aiMatchStatus: 'SKIPPED', aiError: 'Monthly AI evaluation limit reached' },
       });
@@ -272,145 +390,8 @@ export const aiMatchService = {
     const jobContentHash = createHash(jobSnapshot);
 
     try {
-      const response = await getOpenAI().responses.create({
-        model: AI_MODEL,
-        input: prompt,
-        text: {
-          format: {
-            type: 'json_schema',
-            name: 'candidate_match_evaluation',
-            strict: true,
-            schema: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                overallScore: {
-                  type: 'number',
-                  minimum: 0,
-                  maximum: 100,
-                },
-                confidenceScore: {
-                  type: 'number',
-                  minimum: 0,
-                  maximum: 100,
-                },
-                confidenceReason: {
-                  type: 'string',
-                },
-                scoreBreakdown: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    skills: { type: 'number', minimum: 0, maximum: 100 },
-                    experience: { type: 'number', minimum: 0, maximum: 100 },
-                    education: { type: 'number', minimum: 0, maximum: 100 },
-                    seniority: { type: 'number', minimum: 0, maximum: 100 },
-                    locationFit: { type: 'number', minimum: 0, maximum: 100 },
-                    resumeQuality: { type: 'number', minimum: 0, maximum: 100 },
-                    coverLetterAlignment: { type: 'number', minimum: 0, maximum: 100 },
-                  },
-                  required: [
-                    'skills',
-                    'experience',
-                    'education',
-                    'seniority',
-                    'locationFit',
-                    'resumeQuality',
-                    'coverLetterAlignment',
-                  ],
-                },
-                matchedSkills: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                missingSkills: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                requiredSkillsMatched: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                requiredSkillsMissing: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                preferredSkillsMatched: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                preferredSkillsMissing: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                strengths: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                concerns: {
-                  type: 'array',
-                  items: { type: 'string' },
-                },
-                evidence: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      criterion: { type: 'string' },
-                      matchLevel: {
-                        type: 'string',
-                        enum: ['STRONG', 'MODERATE', 'WEAK', 'MISSING'],
-                      },
-                      evidence: { type: 'string' },
-                      source: {
-                        type: 'string',
-                        enum: [
-                          'RESUME',
-                          'COVER_LETTER',
-                          'PROFILE',
-                          'JOB_DESCRIPTION',
-                          'INFERRED',
-                        ],
-                      },
-                    },
-                    required: ['criterion', 'matchLevel', 'evidence', 'source'],
-                  },
-                },
-                recruiterSummary: {
-                  type: 'string',
-                },
-                detailedRecruiterAnalysis: {
-                  type: 'string',
-                },
-                candidateMessage: {
-                  type: 'string',
-                },
-              },
-              required: [
-                'overallScore',
-                'confidenceScore',
-                'confidenceReason',
-                'scoreBreakdown',
-                'matchedSkills',
-                'missingSkills',
-                'requiredSkillsMatched',
-                'requiredSkillsMissing',
-                'preferredSkillsMatched',
-                'preferredSkillsMissing',
-                'strengths',
-                'concerns',
-                'evidence',
-                'recruiterSummary',
-                'detailedRecruiterAnalysis',
-                'candidateMessage',
-              ],
-            },
-          },
-        },
-      });
+      const rawResult = await generateJson(prompt, AI_MATCH_SCHEMA);
 
-      const rawResult = JSON.parse(response.output_text);
       const normalizedResult = normalizeAiResult(rawResult);
 
       const evaluation = await AiMatchEvaluationModel.findOneAndUpdate(
@@ -452,7 +433,7 @@ export const aiMatchService = {
             coverLetterHash,
             jobContentHash,
 
-            aiModel: AI_MODEL,
+            aiModel: llmLabel(),
             promptVersion: AI_MATCH_PROMPT_VERSION,
             rawResponse: rawResult,
           },

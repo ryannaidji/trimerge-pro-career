@@ -11,7 +11,7 @@ free local replacement selected by an environment variable.
 | Database | MongoDB 7 in Docker (`mongo` service) | Any MongoDB (e.g. Atlas free tier) | `MONGODB_URI` |
 | Email | `console`: emails and OTP codes are printed in the API logs | `mailgun` | `MAIL_DRIVER` |
 | File storage | `local`: files written to `apps/api/uploads/` and served at `/uploads/...` | `cloudinary` | `STORAGE_DRIVER`, `UPLOADS_DIR`, `PUBLIC_API_URL` |
-| AI matching | disabled | OpenAI | `AI_MATCHING_ENABLED`, `OPENAI_API_KEY` |
+| AI matching / AI ranking | disabled (no LLM called) | Groq free tier for tests; Ollama, OpenRouter, OpenAI or Claude by config (`docs/ai.md`) | `AI_MATCHING_ENABLED`, `LLM_PROVIDER`, `LLM_API_KEY` |
 
 ## Getting a verification code locally
 

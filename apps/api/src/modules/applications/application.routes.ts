@@ -9,6 +9,7 @@ import {
   createApplicationSchema,
   updateApplicationStatusSchema,
   updateApplicationInterestSchema,
+  startAiRankingSchema,
 } from './application.schemas';
 import {
   createApplication,
@@ -21,6 +22,8 @@ import {
   findEmployerCandidates,
   updateApplicationInterest,
   getEmployerApplication,
+  getAiRanking,
+  startAiRanking,
 } from './application.controller';
 
 const router = Router();
@@ -193,6 +196,40 @@ router.get('/employer', requireAuth, requireRole('EMPLOYER'), getEmployerPipelin
  *       404: { description: Job not found or not the employer's }
  */
 router.get('/employer/find-candidates', requireAuth, requireRole('EMPLOYER'), findEmployerCandidates);
+
+/**
+ * @swagger
+ * /api/v1/applications/employer/ai-ranking:
+ *   get:
+ *     summary: AI ranking of a job's applicants (top N, best first)
+ *     description: Advisory AI match scores (0-100) with a short summary, strengths, concerns and required skills met / missing, plus progress counts. Reads stored scores only; never calls the LLM.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: query, name: jobId, required: true, schema: { type: string } }
+ *       - { in: query, name: limit, schema: { type: integer, default: 10, maximum: 50 } }
+ *     responses:
+ *       200: { description: Ranked applicants, counts and whether AI is enabled }
+ *       404: { description: Job not found or not the employer's }
+ *   post:
+ *     summary: Score the job's applicants that have no current AI score
+ *     description: Queues them in the background, one LLM call at a time. 400 when AI matching is turned off.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [jobId], properties: { jobId: { type: string } } }
+ *     responses:
+ *       202: { description: Number of applicants queued }
+ *       400: { description: AI matching is turned off }
+ *       404: { description: Job not found or not the employer's }
+ */
+router.get('/employer/ai-ranking', requireAuth, requireRole('EMPLOYER'), getAiRanking);
+router.post('/employer/ai-ranking', requireAuth, requireRole('EMPLOYER'), validateRequest(startAiRankingSchema), startAiRanking);
 
 /**
  * @swagger
