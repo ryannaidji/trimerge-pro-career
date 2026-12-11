@@ -8,7 +8,7 @@ free local replacement selected by an environment variable.
 
 | Concern | Local default | Production option | Variable |
 |---|---|---|---|
-| Database | MongoDB 7 in Docker (`mongo` service) | Any MongoDB (e.g. Atlas free tier) | `MONGODB_URI` |
+| Database | PostgreSQL 17 in Docker (`postgres` service, host port 5433) | Azure Database for PostgreSQL (planned) | `DATABASE_URL` |
 | Email | `console`: emails and OTP codes are printed in the API logs | `mailgun` | `MAIL_DRIVER` |
 | File storage | `local`: files written to `apps/api/uploads/` and served at `/uploads/...` | `cloudinary` | `STORAGE_DRIVER`, `UPLOADS_DIR`, `PUBLIC_API_URL` |
 | AI matching / AI ranking | disabled (no LLM called) | Groq free tier for tests; Ollama, OpenRouter, OpenAI or Claude by config (`docs/ai.md`) | `AI_MATCHING_ENABLED`, `LLM_PROVIDER`, `LLM_API_KEY` |
@@ -29,7 +29,7 @@ docker compose logs -f api   # look for "📧 [email:console]"
 
 ## Logging and errors
 
-- The API never logs the MongoDB URI, tokens, request bodies or OTP codes
+- The API never logs the database URL, tokens, request bodies or OTP codes
   (except through the `console` email driver, which exists only for local use).
 - Error responses never contain stack traces; they are logged server side only.
 - CORS is an explicit allowlist (`CORS_ORIGIN`); `*` is rejected and production
@@ -48,7 +48,7 @@ docker compose logs -f api   # look for "📧 [email:console]"
 
 | Suite | Command | What it covers |
 |---|---|---|
-| API unit/integration | `cd apps/api && npm test` | 33 Jest tests (in-memory MongoDB) |
+| API unit/integration | `cd apps/api && npm test` | Jest tests (in-memory PostgreSQL with PGlite) |
 | Workflows | `node scripts/e2e-workflows.mjs` (or `npm run test:workflows`) | 72 checks: all five user profiles, phase 2 features and access control |
 | Browser | `cd e2e && npm ci && npx playwright test` | 76 Playwright tests on desktop and mobile: public and logged-in pages, axe accessibility, no horizontal overflow |
 

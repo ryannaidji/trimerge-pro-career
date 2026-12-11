@@ -13,10 +13,10 @@ import { Router } from 'express';
 import { env } from '../../config/env';
 import { requireAuth } from '../../middleware/auth';
 import { AppError } from '../../utils/app-error';
-import { escapeRegex } from '../../utils/escape-regex';
-import { ApplicationModel } from '../applications/application.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
-import { JobModel } from '../jobs/job.model';
+import { and, eq, like, or } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { applications, candidateProfiles, jobs } from '../../db/schema';
+import { isUuid } from '../../db/mappers';
 
 const router = Router();
 const PRIVATE_FOLDERS = new Set(['resumes', 'cover-letters']);
@@ -25,22 +25,33 @@ const SAFE_NAME = /^[a-f0-9]{32}\.[a-z0-9]{1,5}$/;
 /** True if the user may read this stored file. */
 async function canRead(user: { userId: string; accountType: string }, folder: string, name: string) {
   if (user.accountType === 'ADMIN') return true;
-  const suffix = new RegExp(`/${escapeRegex(folder)}/${escapeRegex(name)}$`);
+  // Stored URLs end with "/<folder>/<name>"; folder and name were validated (no LIKE wildcards in them)
+  const suffix = `%/${folder}/${name}`;
 
   // Owner: the candidate's profile resume, or a document on one of their applications
-  const profile = await CandidateProfileModel.findOne({ resumeUrl: suffix }).select('userId').lean();
-  const applications = await ApplicationModel.find({ $or: [{ resumeFileUrl: suffix }, { coverLetterFileUrl: suffix }] })
-    .select('candidateId jobId')
-    .lean();
-  const ownerId = profile?.userId?.toString() ?? applications[0]?.candidateId?.toString();
+  const [profile] = await db
+    .select({ userId: candidateProfiles.userId })
+    .from(candidateProfiles)
+    .where(like(candidateProfiles.resumeUrl, suffix))
+    .limit(1);
+  const [application] = await db
+    .select({ candidateId: applications.candidateId })
+    .from(applications)
+    .where(or(like(applications.resumeFileUrl, suffix), like(applications.coverLetterFileUrl, suffix)))
+    .limit(1);
+  const ownerId = profile?.userId ?? application?.candidateId ?? undefined;
   if (!ownerId) return false;
   if (user.accountType === 'TALENT') return ownerId === user.userId;
 
   if (user.accountType === 'EMPLOYER') {
+    if (!isUuid(user.userId)) return false;
     // The employer must have received an application from this candidate
-    const myJobIds = (await JobModel.find({ employerId: user.userId }).select('_id').lean()).map((j) => j._id);
-    if (myJobIds.length === 0) return false;
-    const applied = await ApplicationModel.exists({ candidateId: ownerId, jobId: { $in: myJobIds } });
+    const [applied] = await db
+      .select({ id: applications.id })
+      .from(applications)
+      .innerJoin(jobs, eq(jobs.id, applications.jobId))
+      .where(and(eq(applications.candidateId, ownerId), eq(jobs.employerId, user.userId)))
+      .limit(1);
     return Boolean(applied);
   }
   return false;

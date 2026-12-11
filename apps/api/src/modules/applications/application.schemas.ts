@@ -16,7 +16,8 @@ export const updateApplicationStatusSchema = z.object({
 });
 
 // Employer portal "Candidates" (phase 3)
-const objectId = z.string().trim().regex(/^[a-f0-9]{24}$/i, 'Invalid id');
+// Record ids are UUIDs (PostgreSQL)
+const objectId = z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Invalid id');
 
 export const employerPipelineQuerySchema = z.object({
   jobId: objectId.optional(),

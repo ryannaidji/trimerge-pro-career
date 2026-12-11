@@ -1,25 +1,4 @@
-import { Document, Types } from 'mongoose';
+import type { EmployerProfileRow } from '../../db/schema';
 
-export interface EmployerProfile {
-  userId: Types.ObjectId;
-  companyName: string;
-  companyWebsite?: string;
-  companySize?: string;
-  industry?: string;
-  location?: string;
-  about?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  yourRole?: string;
-  jobTitle?: string;
-  companyOverview?: string;
-  benefitsAndOpportunities?: string;
-  primaryHiringNeeds?: string[];
-  logoUrl?: string;
-}
-
-export interface EmployerProfileDocument extends EmployerProfile, Document {
-  _id: Types.ObjectId;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// An employer_profiles row (PostgreSQL)
+export type EmployerProfile = EmployerProfileRow;

@@ -36,7 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
-      # Tests use mongodb-memory-server; the example env only provides placeholder values
+      # Tests use an in-memory PostgreSQL (PGlite); the example env only provides placeholder values
       - run: cp .env.example .env
       - run: npm test
       - run: npm run build

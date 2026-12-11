@@ -1,13 +1,18 @@
-import { escapeRegex } from '../../utils/escape-regex';
+import { and, desc, eq, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { JobModel } from '../jobs/job.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
-import { EmployerProfileModel } from '../employers/employer.model';
-import { OtpCodeModel } from '../auth/otp-code.model';
-import { RefreshTokenModel } from '../auth/refresh-token.model';
-import { BookmarkModel } from '../bookmarks/bookmark.model';
-import { ApplicationModel } from '../applications/application.model';
+import { db } from '../../db/client';
+import {
+  applications,
+  bookmarks,
+  candidateProfiles,
+  employerProfiles,
+  jobs,
+  otpCodes,
+  refreshTokens,
+  users,
+} from '../../db/schema';
+import { isUuid, likePattern, publicJob, toUser, withId } from '../../db/mappers';
+import { findUserById } from '../users/user.queries';
 import {
   ListAdminJobsQuery,
   ListAdminUsersQuery,
@@ -15,34 +20,54 @@ import {
   UpdateAdminUserStatusInput,
 } from './admin.schemas';
 
+// Same 100-character cap the old escapeRegex applied to search terms
+const searchTerm = (value: string) => likePattern(value.slice(0, 100));
+
 export const adminService = {
   async listUsers(query: ListAdminUsersQuery) {
     const { page, limit, accountType, status, search } = query;
     const skip = (page - 1) * limit;
 
-    const filter: any = {};
-    if (accountType) filter.accountType = accountType;
-    if (status) filter.status = status;
+    const conditions: SQL[] = [];
+    if (accountType) conditions.push(eq(users.accountType, accountType));
+    if (status) conditions.push(eq(users.status, status));
     if (search) {
-      filter.$or = [
-        { email: { $regex: escapeRegex(search), $options: 'i' } },
-        { 'profile.firstName': { $regex: escapeRegex(search), $options: 'i' } },
-        { 'profile.lastName': { $regex: escapeRegex(search), $options: 'i' } },
-        { 'profile.companyName': { $regex: escapeRegex(search), $options: 'i' } },
-      ];
+      const pattern = searchTerm(search);
+      conditions.push(
+        or(
+          ilike(users.email, pattern),
+          ilike(users.firstName, pattern),
+          ilike(users.lastName, pattern),
+          ilike(users.companyName, pattern)
+        )!
+      );
     }
+    const where = conditions.length ? and(...conditions) : undefined;
 
-    const [users, total] = await Promise.all([
-      UserModel.find(filter)
-        .select('_id email accountType isVerified status profile lastLoginAt createdAt updatedAt')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-      UserModel.countDocuments(filter),
+    const [rows, total] = await Promise.all([
+      db.select().from(users).where(where).orderBy(desc(users.createdAt)).offset(skip).limit(limit),
+      db.$count(users, where),
     ]);
 
+    // Only the fields the old select returned (never the password hash)
+    const list = rows.map((row) => {
+      const u = toUser(row);
+      return {
+        _id: u._id,
+        id: u.id,
+        email: u.email,
+        accountType: u.accountType,
+        isVerified: u.isVerified,
+        status: u.status,
+        profile: u.profile,
+        lastLoginAt: u.lastLoginAt,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+      };
+    });
+
     return {
-      users,
+      users: list,
       pagination: {
         page,
         limit,
@@ -53,36 +78,38 @@ export const adminService = {
   },
 
   async updateUserStatus(userId: string, input: UpdateAdminUserStatusInput) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
     }
 
-    user.status = input.status;
-    await user.save();
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx.update(users).set({ status: input.status }).where(eq(users.id, user.id)).returning();
 
-    // Suspending a user signs them out everywhere: revoke all refresh tokens
-    if (input.status === 'SUSPENDED') {
-      await RefreshTokenModel.updateMany(
-        { userId: user._id, revokedAt: null },
-        { $set: { revokedAt: new Date() } }
-      );
-    }
+      // Suspending a user signs them out everywhere: revoke all refresh tokens
+      if (input.status === 'SUSPENDED') {
+        await tx
+          .update(refreshTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(refreshTokens.userId, user.id), isNull(refreshTokens.revokedAt)));
+      }
+      return row!;
+    });
 
     return {
       message: 'User status updated successfully.',
       user: {
-        id: user._id,
-        email: user.email,
-        accountType: user.accountType,
-        status: user.status,
+        id: updated.id,
+        email: updated.email,
+        accountType: updated.accountType,
+        status: updated.status,
       },
     };
   },
 
   async deleteUser(userId: string) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
@@ -92,38 +119,33 @@ export const adminService = {
       throw new AppError('Admin accounts cannot be deleted through this endpoint', 403);
     }
 
-    if (user.accountType === 'TALENT') {
-      await Promise.all([
-        CandidateProfileModel.deleteOne({ userId }),
-        BookmarkModel.deleteMany({ userId }),
-        ApplicationModel.deleteMany({ candidateId: userId }),
-      ]);
-    }
+    // Explicit deletes (same data as before). The foreign keys would cascade most of them, but a
+    // candidate's applications are only "set null" by the schema, so they must be removed here.
+    await db.transaction(async (tx) => {
+      if (user.accountType === 'TALENT') {
+        await tx.delete(candidateProfiles).where(eq(candidateProfiles.userId, user.id));
+        await tx.delete(bookmarks).where(eq(bookmarks.candidateId, user.id));
+        await tx.delete(applications).where(eq(applications.candidateId, user.id));
+      }
 
-    if (user.accountType === 'EMPLOYER') {
-      const jobs = await JobModel.find({ employerId: userId }).select('_id');
-      const jobIds = jobs.map((job) => job._id);
+      if (user.accountType === 'EMPLOYER') {
+        const jobIds = (await tx.select({ id: jobs.id }).from(jobs).where(eq(jobs.employerId, user.id))).map((j) => j.id);
+        await tx.delete(employerProfiles).where(eq(employerProfiles.userId, user.id));
+        if (jobIds.length > 0) {
+          await tx.delete(applications).where(inArray(applications.jobId, jobIds));
+        }
+        await tx.delete(jobs).where(eq(jobs.employerId, user.id));
+      }
 
-      await Promise.all([
-        EmployerProfileModel.deleteOne({ userId }),
-        BookmarkModel.deleteMany({ userId }),
-        JobModel.deleteMany({ employerId: userId }),
-        jobIds.length > 0
-          ? ApplicationModel.deleteMany({ jobId: { $in: jobIds } })
-          : Promise.resolve(),
-      ]);
-    }
-
-    await Promise.all([
-      OtpCodeModel.deleteMany({ userId }),
-      RefreshTokenModel.deleteMany({ userId }),
-      UserModel.findByIdAndDelete(userId),
-    ]);
+      await tx.delete(otpCodes).where(eq(otpCodes.userId, user.id));
+      await tx.delete(refreshTokens).where(eq(refreshTokens.userId, user.id));
+      await tx.delete(users).where(eq(users.id, user.id));
+    });
 
     return {
       message: 'User and related data deleted successfully.',
       deletedUser: {
-        id: user._id,
+        id: user.id,
         email: user.email,
         accountType: user.accountType,
       },
@@ -134,23 +156,22 @@ export const adminService = {
     const { page, limit, status, search } = query;
     const skip = (page - 1) * limit;
 
-    const filter: any = {};
-    if (status) filter.status = status;
+    const conditions: SQL[] = [];
+    if (status) conditions.push(eq(jobs.status, status));
     if (search) {
-      filter.$or = [
-        { title: { $regex: escapeRegex(search), $options: 'i' } },
-        { description: { $regex: escapeRegex(search), $options: 'i' } },
-        { location: { $regex: escapeRegex(search), $options: 'i' } },
-      ];
+      const pattern = searchTerm(search);
+      conditions.push(or(ilike(jobs.title, pattern), ilike(jobs.description, pattern), ilike(jobs.location, pattern))!);
     }
+    const where = conditions.length ? and(...conditions) : undefined;
 
-    const [jobs, total] = await Promise.all([
-      JobModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      JobModel.countDocuments(filter),
+    const [rows, total] = await Promise.all([
+      db.select().from(jobs).where(where).orderBy(desc(jobs.createdAt)).offset(skip).limit(limit),
+      db.$count(jobs, where),
     ]);
 
     return {
-      jobs,
+      // Admins never see the employer's private tags
+      jobs: rows.map((job) => withId(publicJob(job))),
       pagination: {
         page,
         limit,
@@ -161,18 +182,19 @@ export const adminService = {
   },
 
   async updateJobStatus(jobId: string, input: UpdateAdminJobStatusInput) {
-    const job = await JobModel.findById(jobId);
+    if (!isUuid(jobId)) {
+      throw new AppError('Job not found', 404);
+    }
+
+    const [job] = await db.update(jobs).set({ status: input.status }).where(eq(jobs.id, jobId)).returning();
 
     if (!job) {
       throw new AppError('Job not found', 404);
     }
 
-    job.status = input.status;
-    await job.save();
-
     return {
       message: 'Job status updated successfully.',
-      job,
+      job: withId(publicJob(job)),
     };
   },
 };

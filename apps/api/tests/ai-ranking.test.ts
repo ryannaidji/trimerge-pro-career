@@ -23,6 +23,8 @@ import { aiRankingQuerySchema, employerPipelineQuerySchema } from '../src/module
 import { signTestToken } from './helpers/token';
 
 const SAVED_ENV = { ...process.env };
+// Record ids are UUIDs (PostgreSQL)
+const JOB_ID = '00000000-0000-4000-8000-000000000001';
 afterEach(() => {
   process.env = { ...SAVED_ENV };
 });
@@ -107,19 +109,20 @@ describe('LLM adapters (mocked)', () => {
 
 describe('AI ranking queries and routes', () => {
   it('validates the ranking query and accepts the AI sort on the candidates list', () => {
-    expect(aiRankingQuerySchema.parse({ jobId: 'a'.repeat(24) })).toMatchObject({ limit: 10 });
+    expect(aiRankingQuerySchema.parse({ jobId: JOB_ID })).toMatchObject({ limit: 10 });
     expect(aiRankingQuerySchema.safeParse({ jobId: 'x' }).success).toBe(false);
-    expect(aiRankingQuerySchema.safeParse({ jobId: 'a'.repeat(24), limit: '500' }).success).toBe(false);
+    expect(aiRankingQuerySchema.safeParse({ jobId: 'a'.repeat(24) }).success).toBe(false); // old MongoDB id
+    expect(aiRankingQuerySchema.safeParse({ jobId: JOB_ID, limit: '500' }).success).toBe(false);
     expect(employerPipelineQuerySchema.parse({ sort: 'ai' }).sort).toBe('ai');
   });
 
   it('requires an employer', async () => {
-    expect((await request(app).get(`/api/v1/applications/employer/ai-ranking?jobId=${'a'.repeat(24)}`)).status).toBe(401);
+    expect((await request(app).get(`/api/v1/applications/employer/ai-ranking?jobId=${JOB_ID}`)).status).toBe(401);
     const talent = signTestToken({ userId: 'talent-id', email: 'talent@test.com', accountType: 'TALENT' });
     const res = await request(app)
       .post('/api/v1/applications/employer/ai-ranking')
       .set('Authorization', `Bearer ${talent}`)
-      .send({ jobId: 'a'.repeat(24) });
+      .send({ jobId: JOB_ID });
     expect(res.status).toBe(403);
   });
 

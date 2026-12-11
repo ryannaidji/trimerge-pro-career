@@ -4,29 +4,31 @@
 // Author: Ryan Naidji
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { Types } from 'mongoose';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
 import { env } from '../../config/env';
 import { generateTokens } from '../../utils/generate-tokens';
 import { sendEmployerInvitationEmail } from '../../lib/mailgun';
-import { UserModel } from '../users/user.model';
-import { RefreshTokenModel } from '../auth/refresh-token.model';
+import { db } from '../../db/client';
+import { employerInvitations, users, type EmployerInvitationRow } from '../../db/schema';
+import { isUuid, toUser } from '../../db/mappers';
+import { findUserByEmail, isUniqueViolation, normalizeEmail } from '../users/user.queries';
+import { storeRefreshToken } from '../auth/auth.store';
 import { getRefreshTokenExpiryDate } from '../onboarding/onboarding.service';
-import { EmployerInvitationModel, EmployerInvitationDocument } from './invitation.model';
 import { AcceptInvitationInput, CreateInvitationInput } from './invitation.schemas';
 
 const INVITATION_DAYS = 7;
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-function statusOf(inv: EmployerInvitationDocument) {
+function statusOf(inv: EmployerInvitationRow) {
   if (inv.acceptedAt) return 'ACCEPTED';
   if (inv.revokedAt) return 'REVOKED';
   if (inv.expiresAt < new Date()) return 'EXPIRED';
   return 'PENDING';
 }
 
-const formatInvitation = (inv: EmployerInvitationDocument) => ({
-  id: String(inv._id),
+const formatInvitation = (inv: EmployerInvitationRow) => ({
+  id: inv.id,
   email: inv.email,
   firstName: inv.firstName ?? '',
   lastName: inv.lastName ?? '',
@@ -38,7 +40,11 @@ const formatInvitation = (inv: EmployerInvitationDocument) => ({
 
 /** A pending invitation for this token, or an error the page can explain. */
 async function findUsable(token: string) {
-  const inv = await EmployerInvitationModel.findOne({ tokenHash: hashToken(token) });
+  const [inv] = await db
+    .select()
+    .from(employerInvitations)
+    .where(eq(employerInvitations.tokenHash, hashToken(token)))
+    .limit(1);
   if (!inv || inv.revokedAt) throw new AppError('This invitation link is not valid. Ask TriMerge for a new one.', 404);
   if (inv.acceptedAt) throw new AppError('This invitation was already used. Sign in instead.', 410);
   if (inv.expiresAt < new Date()) throw new AppError('This invitation has expired. Ask TriMerge for a new one.', 410);
@@ -47,26 +53,41 @@ async function findUsable(token: string) {
 
 export const invitationService = {
   async create(adminId: string, input: CreateInvitationInput) {
-    if (await UserModel.exists({ email: input.email })) {
+    // The admin id comes from the access token; a token from before the move to PostgreSQL is not valid
+    if (!isUuid(adminId)) throw new AppError('Unauthorized', 401);
+    const email = normalizeEmail(input.email);
+    if (await findUserByEmail(email)) {
       throw new AppError('An account with this email already exists.', 409);
     }
-    // A new invitation replaces any pending one for the same address
-    await EmployerInvitationModel.updateMany(
-      { email: input.email, acceptedAt: { $exists: false }, revokedAt: { $exists: false } },
-      { $set: { revokedAt: new Date() } }
-    );
     const token = crypto.randomBytes(32).toString('base64url');
-    const inv = await EmployerInvitationModel.create({
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      tokenHash: hashToken(token),
-      invitedBy: new Types.ObjectId(adminId),
-      expiresAt: new Date(Date.now() + INVITATION_DAYS * 86_400_000),
+    const inv = await db.transaction(async (tx) => {
+      // A new invitation replaces any pending one for the same address
+      await tx
+        .update(employerInvitations)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(employerInvitations.email, email),
+            isNull(employerInvitations.acceptedAt),
+            isNull(employerInvitations.revokedAt)
+          )
+        );
+      const [row] = await tx
+        .insert(employerInvitations)
+        .values({
+          email,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          tokenHash: hashToken(token),
+          invitedBy: adminId,
+          expiresAt: new Date(Date.now() + INVITATION_DAYS * 86_400_000),
+        })
+        .returning();
+      return row!;
     });
     const inviteUrl = `${env.WEB_APP_URL.replace(/\/$/, '')}/accept-invite?token=${encodeURIComponent(token)}`;
     try {
-      await sendEmployerInvitationEmail({ to: inv.email, firstName: inv.firstName, inviteUrl, days: INVITATION_DAYS });
+      await sendEmployerInvitationEmail({ to: inv.email, firstName: inv.firstName ?? undefined, inviteUrl, days: INVITATION_DAYS });
     } catch (error) {
       // The admin also gets the link in the response and can send it another way
       console.error('Failed to send employer invitation email:', error);
@@ -75,18 +96,26 @@ export const invitationService = {
   },
 
   async list() {
-    const items = await EmployerInvitationModel.find().sort({ createdAt: -1 }).limit(100);
+    const items = await db
+      .select()
+      .from(employerInvitations)
+      .orderBy(desc(employerInvitations.createdAt))
+      .limit(100);
     return { invitations: items.map(formatInvitation) };
   },
 
   async revoke(id: string) {
-    if (!Types.ObjectId.isValid(id)) throw new AppError('Invitation not found', 404);
-    const inv = await EmployerInvitationModel.findById(id);
+    if (!isUuid(id)) throw new AppError('Invitation not found', 404);
+    const [inv] = await db.select().from(employerInvitations).where(eq(employerInvitations.id, id)).limit(1);
     if (!inv) throw new AppError('Invitation not found', 404);
     if (inv.acceptedAt) throw new AppError('This invitation was already accepted.', 409);
-    inv.revokedAt = inv.revokedAt ?? new Date();
-    await inv.save();
-    return { invitation: formatInvitation(inv) };
+    if (inv.revokedAt) return { invitation: formatInvitation(inv) };
+    const [revoked] = await db
+      .update(employerInvitations)
+      .set({ revokedAt: new Date() })
+      .where(eq(employerInvitations.id, inv.id))
+      .returning();
+    return { invitation: formatInvitation(revoked!) };
   },
 
   async lookup(token: string) {
@@ -96,50 +125,64 @@ export const invitationService = {
 
   async accept(input: AcceptInvitationInput) {
     const inv = await findUsable(input.token);
-    if (await UserModel.exists({ email: inv.email })) {
+    if (await findUserByEmail(inv.email)) {
       throw new AppError('An account with this email already exists. Sign in instead.', 409);
     }
 
     const [firstName, ...rest] = input.fullName.trim().split(/\s+/);
-    const user = await UserModel.create({
-      email: inv.email,
-      passwordHash: await bcrypt.hash(input.password, Number(env.BCRYPT_ROUNDS)),
-      accountType: 'EMPLOYER',
-      isVerified: true,
-      status: 'ACTIVE',
-      profile: { firstName, lastName: rest.join(' ') },
-      agreedToTermsAt: new Date(),
-      onboardingStep: 1,
-      onboardingCompleted: true,
-    });
+    const passwordHash = await bcrypt.hash(input.password, Number(env.BCRYPT_ROUNDS));
 
-    inv.acceptedAt = new Date();
-    inv.acceptedUserId = user._id;
-    await inv.save();
+    // Account creation and "invitation used" succeed together; the token can only be used once
+    const user = await db
+      .transaction(async (tx) => {
+        const [created] = await tx
+          .insert(users)
+          .values({
+            email: normalizeEmail(inv.email),
+            passwordHash,
+            accountType: 'EMPLOYER',
+            isVerified: true,
+            status: 'ACTIVE',
+            firstName: firstName ?? '',
+            lastName: rest.join(' '),
+            agreedToTermsAt: new Date(),
+            lastLoginAt: new Date(),
+            onboardingStep: 1,
+            onboardingCompleted: true,
+          })
+          .returning();
+        const used = await tx
+          .update(employerInvitations)
+          .set({ acceptedAt: new Date(), acceptedUserId: created!.id })
+          .where(and(eq(employerInvitations.id, inv.id), isNull(employerInvitations.acceptedAt)))
+          .returning({ id: employerInvitations.id });
+        if (used.length === 0) throw new AppError('This invitation was already used. Sign in instead.', 410);
+        return created!;
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) {
+          throw new AppError('An account with this email already exists. Sign in instead.', 409);
+        }
+        throw error;
+      });
 
     // Signed in right away, like after email verification
-    const tokens = generateTokens({ userId: user._id.toString(), email: user.email, accountType: user.accountType });
-    await RefreshTokenModel.create({
-      userId: user._id,
-      tokenHash: crypto.createHash('sha256').update(tokens.refreshToken).digest('hex'),
-      expiresAt: getRefreshTokenExpiryDate(),
-    });
-    user.lastLoginAt = new Date();
-    await user.save();
+    const tokens = generateTokens({ userId: user.id, email: user.email, accountType: user.accountType });
+    await storeRefreshToken(user.id, tokens.refreshToken, getRefreshTokenExpiryDate());
 
     return {
       message: 'Your TriMerge recruiter account is ready.',
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: {
-        id: user._id,
+        id: user.id,
         email: user.email,
         accountType: user.accountType,
         isVerified: user.isVerified,
         status: user.status,
         onboardingStep: user.onboardingStep ?? 1,
         onboardingCompleted: true,
-        profile: user.profile,
+        profile: toUser(user).profile,
       },
     };
   },

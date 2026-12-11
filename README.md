@@ -13,7 +13,7 @@ Look and layout: see `docs/brand-redesign.md`.
 | Path | Description |
 |---|---|
 | `apps/web` | Frontend — Next.js, Tailwind CSS, Netlify Functions |
-| `apps/api` | Backend API — Node.js, Express, MongoDB (Mongoose), JWT auth, Mailgun |
+| `apps/api` | Backend API — Node.js, Express, PostgreSQL (Drizzle ORM), JWT auth, Mailgun |
 | `docs` | Project documentation |
 | `CHANGELOG.md` | History of notable changes |
 
@@ -23,7 +23,7 @@ Look and layout: see `docs/brand-redesign.md`.
 
 ```bash
 cp apps/api/.env.example apps/api/.env
-docker compose up --build   # web :3000, API :4000, MongoDB :27017
+docker compose up --build   # web :3000, API :4000, PostgreSQL :5433
 ```
 
 See [Docker and CI/CD](docs/docker-and-ci-cd.md). Without Docker, each app is installed and run independently:
@@ -51,7 +51,7 @@ npm test
 npm run build && npm start
 ```
 
-See `apps/api/.env.example` for the required variables (MongoDB, JWT, CORS, Mailgun).
+See `apps/api/.env.example` for the required variables (PostgreSQL `DATABASE_URL`, JWT, CORS, Mailgun).
 
 ## Branching Workflow
 

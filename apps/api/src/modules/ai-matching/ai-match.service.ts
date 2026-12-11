@@ -1,10 +1,9 @@
 import crypto from 'crypto';
-import { Types } from 'mongoose';
+import { eq, gte } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { CandidateProfileModel } from '../candidates/candidate.model';
-import { JobModel } from '../jobs/job.model';
-import { ApplicationModel } from '../applications/application.model';
-import { AiMatchEvaluationModel } from './ai-match.model';
+import { db } from '../../db/client';
+import { aiMatchEvaluations, applications, candidateProfiles, jobs, type ApplicationRow } from '../../db/schema';
+import { isUuid, withId } from '../../db/mappers';
 import { AI_MATCH_PROMPT_VERSION, buildAiMatchPrompt } from './ai-match.prompt';
 import {
   AiConfidenceLevel,
@@ -33,16 +32,22 @@ export function createHash(value: unknown) {
     .digest('hex');
 }
 
+// Empty columns are left out (as MongoDB did) so the content hash of an unchanged job stays the same
 export function buildJobSnapshot(job: any) {
   return {
     title: job.title,
     description: job.description,
-    requirements: job.requirements,
+    requirements: job.requirements ?? undefined,
     skills: job.skills || [],
-    location: job.location,
-    employmentType: job.employmentType,
-    department: job.department,
+    location: job.location ?? undefined,
+    employmentType: job.employmentType ?? undefined,
+    department: job.department ?? undefined,
   };
+}
+
+// Sets AI fields on one application
+function updateApplication(applicationId: string, values: Partial<ApplicationRow>) {
+  return db.update(applications).set(values).where(eq(applications.id, applicationId));
 }
 
 // JSON Schema of the answer: enforced by Claude (structured outputs), described in the prompt for others
@@ -304,15 +309,25 @@ export const aiMatchService = {
       return null;
     }
 
-    const application = await ApplicationModel.findById(applicationId);
+    if (!isUuid(applicationId)) {
+      throw new AppError('Application not found', 404);
+    }
+
+    const [application] = await db
+      .select()
+      .from(applications)
+      .where(eq(applications.id, applicationId))
+      .limit(1);
 
     if (!application) {
       throw new AppError('Application not found', 404);
     }
 
-    const [job, candidateProfile] = await Promise.all([
-      JobModel.findById(application.jobId),
-      CandidateProfileModel.findOne({ userId: application.candidateId }),
+    const [[job], [candidateProfile]] = await Promise.all([
+      db.select().from(jobs).where(eq(jobs.id, application.jobId)).limit(1),
+      application.candidateId
+        ? db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, application.candidateId)).limit(1)
+        : Promise.resolve([]),
     ]);
 
     if (!job) {
@@ -320,11 +335,9 @@ export const aiMatchService = {
     }
 
     if (!candidateProfile) {
-      await ApplicationModel.findByIdAndUpdate(applicationId, {
-        $set: {
-          aiMatchStatus: 'SKIPPED',
-          aiError: 'Candidate profile not found',
-        },
+      await updateApplication(applicationId, {
+        aiMatchStatus: 'SKIPPED',
+        aiError: 'Candidate profile not found',
       });
 
       return null;
@@ -335,52 +348,41 @@ export const aiMatchService = {
       !candidateProfile.resumeText ||
       candidateProfile.resumeText.trim().length < 50
     ) {
-      await ApplicationModel.findByIdAndUpdate(applicationId, {
-        $set: {
-          aiMatchStatus: 'SKIPPED',
-          aiError: 'Candidate resume text is not available',
-        },
+      await updateApplication(applicationId, {
+        aiMatchStatus: 'SKIPPED',
+        aiError: 'Candidate resume text is not available',
       });
 
       return null;
     }
 
     const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    const usedThisMonth = await AiMatchEvaluationModel.countDocuments({ createdAt: { $gte: startOfMonth } });
+    const usedThisMonth = await db.$count(aiMatchEvaluations, gte(aiMatchEvaluations.createdAt, startOfMonth));
     if (usedThisMonth >= monthlyLimit()) {
-      await ApplicationModel.findByIdAndUpdate(applicationId, {
-        $set: { aiMatchStatus: 'SKIPPED', aiError: 'Monthly AI evaluation limit reached' },
-      });
+      await updateApplication(applicationId, { aiMatchStatus: 'SKIPPED', aiError: 'Monthly AI evaluation limit reached' });
       return null;
     }
 
-    await ApplicationModel.findByIdAndUpdate(applicationId, {
-      $set: {
-        aiMatchStatus: 'PENDING',
-      },
-      $unset: {
-        aiError: '',
-      },
-    });
+    await updateApplication(applicationId, { aiMatchStatus: 'PENDING', aiError: null });
 
     const prompt = buildAiMatchPrompt({
       jobTitle: job.title,
       jobDescription: job.description,
-      jobRequirements: job.requirements,
+      jobRequirements: job.requirements ?? undefined,
       jobSkills: job.skills || [],
-      jobLocation: job.location,
+      jobLocation: job.location ?? undefined,
       employmentType: job.employmentType,
       candidateResumeText: candidateProfile.resumeText,
-      candidateCoverLetter: application.coverLetter,
+      candidateCoverLetter: application.coverLetter ?? undefined,
       candidateProfile: {
-        headline: candidateProfile.headline,
+        headline: candidateProfile.headline ?? undefined,
         skills: candidateProfile.skills,
-        experienceLevel: candidateProfile.experienceLevel,
-        location: candidateProfile.location,
-        bio: candidateProfile.bio,
-        jobTitleOrDesiredRole: candidateProfile.jobTitleOrDesiredRole,
-        yearsOfExperience: candidateProfile.yearsOfExperience,
-        professionalSummary: candidateProfile.professionalSummary,
+        experienceLevel: candidateProfile.experienceLevel ?? undefined,
+        location: candidateProfile.location ?? undefined,
+        bio: candidateProfile.bio ?? undefined,
+        jobTitleOrDesiredRole: candidateProfile.jobTitleOrDesiredRole ?? undefined,
+        yearsOfExperience: candidateProfile.yearsOfExperience ?? undefined,
+        professionalSummary: candidateProfile.professionalSummary ?? undefined,
       },
     });
 
@@ -394,71 +396,82 @@ export const aiMatchService = {
 
       const normalizedResult = normalizeAiResult(rawResult);
 
-      const evaluation = await AiMatchEvaluationModel.findOneAndUpdate(
-        { applicationId: new Types.ObjectId(applicationId) },
-        {
-          $set: {
-            applicationId: application._id,
-            candidateId: application.candidateId,
-            jobId: application.jobId,
+      const values = {
+        applicationId: application.id,
+        // A candidate whose account was deleted cannot be evaluated: the profile lookup above already failed
+        candidateId: application.candidateId!,
+        jobId: application.jobId,
 
-            overallScore: normalizedResult.overallScore,
-            recommendation: normalizedResult.recommendation,
+        overallScore: normalizedResult.overallScore,
+        recommendation: normalizedResult.recommendation,
 
-            confidenceScore: normalizedResult.confidenceScore,
-            confidenceLevel: normalizedResult.confidenceLevel,
-            confidenceReason: normalizedResult.confidenceReason,
+        confidenceScore: normalizedResult.confidenceScore,
+        confidenceLevel: normalizedResult.confidenceLevel,
+        confidenceReason: normalizedResult.confidenceReason,
 
-            scoreBreakdown: normalizedResult.scoreBreakdown,
+        scoreBreakdown: normalizedResult.scoreBreakdown,
 
-            matchedSkills: normalizedResult.matchedSkills,
-            missingSkills: normalizedResult.missingSkills,
+        matchedSkills: normalizedResult.matchedSkills,
+        missingSkills: normalizedResult.missingSkills,
 
-            requiredSkillsMatched: normalizedResult.requiredSkillsMatched,
-            requiredSkillsMissing: normalizedResult.requiredSkillsMissing,
-            preferredSkillsMatched: normalizedResult.preferredSkillsMatched,
-            preferredSkillsMissing: normalizedResult.preferredSkillsMissing,
+        requiredSkillsMatched: normalizedResult.requiredSkillsMatched,
+        requiredSkillsMissing: normalizedResult.requiredSkillsMissing,
+        preferredSkillsMatched: normalizedResult.preferredSkillsMatched,
+        preferredSkillsMissing: normalizedResult.preferredSkillsMissing,
 
-            strengths: normalizedResult.strengths,
-            concerns: normalizedResult.concerns,
+        strengths: normalizedResult.strengths,
+        concerns: normalizedResult.concerns,
 
-            evidence: normalizedResult.evidence,
+        evidence: normalizedResult.evidence,
 
-            recruiterSummary: normalizedResult.recruiterSummary,
-            detailedRecruiterAnalysis: normalizedResult.detailedRecruiterAnalysis,
-            candidateMessage: normalizedResult.candidateMessage,
+        recruiterSummary: normalizedResult.recruiterSummary,
+        detailedRecruiterAnalysis: normalizedResult.detailedRecruiterAnalysis,
+        candidateMessage: normalizedResult.candidateMessage,
 
-            jobSnapshot,
-            resumeTextHash,
-            coverLetterHash,
-            jobContentHash,
+        jobSnapshot,
+        resumeTextHash,
+        coverLetterHash: coverLetterHash ?? null,
+        jobContentHash,
 
-            aiModel: llmLabel(),
-            promptVersion: AI_MATCH_PROMPT_VERSION,
-            rawResponse: rawResult,
-          },
-        },
-        { new: true, upsert: true }
-      );
+        aiModel: llmLabel(),
+        promptVersion: AI_MATCH_PROMPT_VERSION,
+        rawResponse: rawResult,
+      };
 
-      application.aiMatchStatus = 'COMPLETED';
-      application.aiEvaluationId = evaluation._id;
-      application.aiOverallScore = normalizedResult.overallScore;
-      application.aiRecommendation = normalizedResult.recommendation;
-      application.aiEvaluatedAt = new Date();
-      application.aiError = undefined;
+      // One evaluation per application: insert, or replace the previous one (createdAt is kept)
+      const evaluation = await db.transaction(async (tx) => {
+        const [saved] = await tx
+          .insert(aiMatchEvaluations)
+          .values(values)
+          .onConflictDoUpdate({
+            target: aiMatchEvaluations.applicationId,
+            set: { ...values, updatedAt: new Date() },
+          })
+          .returning();
 
-      await application.save();
+        // Copy the score onto the application (list sorting and filters)
+        await tx
+          .update(applications)
+          .set({
+            aiMatchStatus: 'COMPLETED',
+            aiEvaluationId: saved!.id,
+            aiOverallScore: normalizedResult.overallScore,
+            aiRecommendation: normalizedResult.recommendation,
+            aiEvaluatedAt: new Date(),
+            aiError: null,
+          })
+          .where(eq(applications.id, applicationId));
 
-      return evaluation;
+        return saved!;
+      });
+
+      return withId(evaluation);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI matching failed';
 
-      await ApplicationModel.findByIdAndUpdate(applicationId, {
-        $set: {
-          aiMatchStatus: 'FAILED',
-          aiError: message,
-        },
+      await updateApplication(applicationId, {
+        aiMatchStatus: 'FAILED',
+        aiError: message,
       });
 
       throw new AppError(`AI matching failed: ${message}`, 500);

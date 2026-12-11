@@ -5,13 +5,12 @@
 // - findCandidates: people who applied to the employer's OTHER jobs and fit this one (rule-based,
 //   no AI), excluding candidates hidden from talent search and those who already applied.
 // Author: Ryan Naidji
-import { Types } from 'mongoose';
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { JobModel } from '../jobs/job.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
+import { db } from '../../db/client';
+import { aiMatchEvaluations, applications, candidateProfiles, jobs, users } from '../../db/schema';
+import { isUuid } from '../../db/mappers';
 import { calculateSkillScore, getTextMatchScore, getTitleMatchScore } from '../dashboard/dashboard.service';
-import { ApplicationModel } from './application.model';
-import { AiMatchEvaluationModel } from '../ai-matching/ai-match.model';
 import { APPLICATION_STATUSES, ApplicationInterest } from './application.constants';
 import { EmployerPipelineQuery } from './application.schemas';
 
@@ -19,68 +18,119 @@ import { EmployerPipelineQuery } from './application.schemas';
 const MAX_SCAN = 5000;
 
 type JobLite = {
-  _id: Types.ObjectId;
+  id: string;
   title: string;
-  location?: string;
+  location: string | null;
   status: string;
-  skills?: string[];
-  description?: string;
-  requirements?: string;
+  skills: string[];
+  description: string;
+  requirements: string | null;
 };
 
-async function employerJobs(employerId: string) {
-  return (await JobModel.find({ employerId })
-    .select('_id title location status skills description requirements')
-    .lean()) as unknown as JobLite[];
+async function employerJobs(employerId: string): Promise<JobLite[]> {
+  return db
+    .select({
+      id: jobs.id,
+      title: jobs.title,
+      location: jobs.location,
+      status: jobs.status,
+      skills: jobs.skills,
+      description: jobs.description,
+      requirements: jobs.requirements,
+    })
+    .from(jobs)
+    .where(eq(jobs.employerId, employerId));
 }
 
+// `job_id IN (...)`; an employer without jobs matches nothing
+const inJobs = (jobIds: string[]) => (jobIds.length ? inArray(applications.jobId, jobIds) : sql`false`);
+
 /** Applications + candidate user + profile, shaped for the portal. */
-async function loadItems(filter: Record<string, unknown>, jobsById: Map<string, JobLite>) {
-  const apps = await ApplicationModel.find(filter)
-    .select('+interest jobId candidateId status interest createdAt updatedAt coverLetter resumeFileUrl coverLetterFileUrl isUsCitizen aiMatchStatus aiOverallScore aiRecommendation')
-    .populate('candidateId', 'email status profile.firstName profile.lastName')
-    .sort({ createdAt: -1 })
-    .limit(MAX_SCAN)
-    .lean();
+async function loadItems(where: SQL | undefined, jobsById: Map<string, JobLite>) {
+  const apps = await db
+    .select({
+      id: applications.id,
+      jobId: applications.jobId,
+      status: applications.status,
+      interest: applications.interest,
+      createdAt: applications.createdAt,
+      updatedAt: applications.updatedAt,
+      coverLetter: applications.coverLetter,
+      resumeFileUrl: applications.resumeFileUrl,
+      coverLetterFileUrl: applications.coverLetterFileUrl,
+      isUsCitizen: applications.isUsCitizen,
+      aiMatchStatus: applications.aiMatchStatus,
+      aiOverallScore: applications.aiOverallScore,
+      aiRecommendation: applications.aiRecommendation,
+      user: {
+        id: users.id,
+        email: users.email,
+        status: users.status,
+        firstName: users.firstName,
+        lastName: users.lastName,
+      },
+    })
+    .from(applications)
+    .leftJoin(users, eq(users.id, applications.candidateId))
+    .where(where)
+    .orderBy(desc(applications.createdAt))
+    .limit(MAX_SCAN);
 
-  const userIds = apps.map((a: any) => a.candidateId?._id).filter(Boolean);
-  const profiles = await CandidateProfileModel.find({ userId: { $in: userIds } })
-    .select('userId headline jobTitleOrDesiredRole location yearsOfExperience skills professionalSummary bio phoneNumber linkedinUrl portfolioUrl resumeUrl searchable')
-    .lean();
-  const profileByUser = new Map(profiles.map((p: any) => [String(p.userId), p]));
+  const userIds = [...new Set(apps.map((a) => a.user?.id).filter((id): id is string => Boolean(id)))];
+  const profiles = userIds.length
+    ? await db
+        .select({
+          userId: candidateProfiles.userId,
+          headline: candidateProfiles.headline,
+          jobTitleOrDesiredRole: candidateProfiles.jobTitleOrDesiredRole,
+          location: candidateProfiles.location,
+          yearsOfExperience: candidateProfiles.yearsOfExperience,
+          skills: candidateProfiles.skills,
+          professionalSummary: candidateProfiles.professionalSummary,
+          bio: candidateProfiles.bio,
+          phoneNumber: candidateProfiles.phoneNumber,
+          linkedinUrl: candidateProfiles.linkedinUrl,
+          portfolioUrl: candidateProfiles.portfolioUrl,
+          resumeUrl: candidateProfiles.resumeUrl,
+          searchable: candidateProfiles.searchable,
+        })
+        .from(candidateProfiles)
+        .where(inArray(candidateProfiles.userId, userIds))
+    : [];
+  const profileByUser = new Map(profiles.map((p) => [p.userId, p]));
 
-  return apps.map((a: any) => {
-    const user = a.candidateId && typeof a.candidateId === 'object' ? a.candidateId : null;
-    const p: any = user ? profileByUser.get(String(user._id)) : null;
-    const job = jobsById.get(String(a.jobId));
+  return apps.map((a) => {
+    const user = a.user;
+    const p = user ? profileByUser.get(user.id) ?? null : null;
+    const job = jobsById.get(a.jobId);
     return {
-      id: String(a._id),
+      id: a.id,
       status: a.status as string,
       interest: (a.interest ?? null) as ApplicationInterest | null,
-      createdAt: a.createdAt as Date,
-      updatedAt: a.updatedAt as Date,
-      coverLetter: a.coverLetter as string | undefined,
-      resumeFileUrl: (a.resumeFileUrl || p?.resumeUrl) as string | undefined,
-      coverLetterFileUrl: a.coverLetterFileUrl as string | undefined,
-      isUsCitizen: a.isUsCitizen as boolean | undefined,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      coverLetter: a.coverLetter ?? undefined,
+      resumeFileUrl: a.resumeFileUrl || p?.resumeUrl || undefined,
+      coverLetterFileUrl: a.coverLetterFileUrl ?? undefined,
+      isUsCitizen: a.isUsCitizen ?? undefined,
       // Advisory AI match score, when the applicant has been scored (Candidates › AI ranking)
       ai: a.aiMatchStatus === 'COMPLETED' && typeof a.aiOverallScore === 'number'
-        ? { score: a.aiOverallScore as number, recommendation: a.aiRecommendation as string }
+        ? { score: a.aiOverallScore, recommendation: a.aiRecommendation as string }
         : null,
-      job: job ? { id: String(job._id), title: job.title, location: job.location ?? '' } : null,
+      job: job ? { id: job.id, title: job.title, location: job.location ?? '' } : null,
       candidate: {
-        id: user ? String(user._id) : null,
-        name: [user?.profile?.firstName, user?.profile?.lastName].filter(Boolean).join(' ') || user?.email || 'Candidate',
-        email: user?.email as string | undefined,
-        accountStatus: user?.status as string | undefined,
-        title: (p?.jobTitleOrDesiredRole || p?.headline || '') as string,
-        location: (p?.location || '') as string,
-        yearsOfExperience: (p?.yearsOfExperience || '') as string,
-        skills: (p?.skills || []) as string[],
-        summary: (p?.professionalSummary || p?.bio || '') as string,
-        phoneNumber: p?.phoneNumber as string | undefined,
-        linkedinUrl: p?.linkedinUrl as string | undefined,
-        portfolioUrl: p?.portfolioUrl as string | undefined,
+        id: user ? user.id : null,
+        name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Candidate',
+        email: user?.email,
+        accountStatus: user?.status,
+        title: p?.jobTitleOrDesiredRole || p?.headline || '',
+        location: p?.location || '',
+        yearsOfExperience: p?.yearsOfExperience || '',
+        skills: p?.skills || [],
+        summary: p?.professionalSummary || p?.bio || '',
+        phoneNumber: p?.phoneNumber ?? undefined,
+        linkedinUrl: p?.linkedinUrl ?? undefined,
+        portfolioUrl: p?.portfolioUrl ?? undefined,
         searchable: p?.searchable !== false,
       },
     };
@@ -104,16 +154,14 @@ export const employerPipelineService = {
   async listForEmployer(employerId: string, query: EmployerPipelineQuery) {
     const { jobId, status, interest, search, sort, page, limit } = query;
     const jobs = await employerJobs(employerId);
-    const jobsById = new Map(jobs.map((j) => [String(j._id), j]));
+    const jobsById = new Map(jobs.map((j) => [j.id, j]));
     if (jobId && !jobsById.has(jobId)) throw new AppError('Job not found', 404);
 
-    const filter: Record<string, unknown> = {
-      jobId: { $in: jobId ? [new Types.ObjectId(jobId)] : jobs.map((j) => j._id) },
-    };
-    if (interest === 'NONE') filter.interest = { $exists: false };
-    else if (interest) filter.interest = interest;
+    const conditions: SQL[] = [inJobs(jobId ? [jobId] : jobs.map((j) => j.id))];
+    if (interest === 'NONE') conditions.push(isNull(applications.interest));
+    else if (interest) conditions.push(eq(applications.interest, interest));
 
-    let items = jobs.length ? await loadItems(filter, jobsById) : [];
+    let items = jobs.length ? await loadItems(and(...conditions), jobsById) : [];
     const q = search?.toLowerCase();
     if (q) items = items.filter((i) => matchesSearch(i, q));
 
@@ -138,21 +186,35 @@ export const employerPipelineService = {
 
   // One application for the candidate page (only for the employer's own jobs)
   async getForEmployer(employerId: string, applicationId: string) {
-    if (!Types.ObjectId.isValid(applicationId)) throw new AppError('Application not found', 404);
+    if (!isUuid(applicationId)) throw new AppError('Application not found', 404);
     const jobs = await employerJobs(employerId);
-    const jobsById = new Map(jobs.map((j) => [String(j._id), j]));
-    const [item] = await loadItems({ _id: new Types.ObjectId(applicationId), jobId: { $in: jobs.map((j) => j._id) } }, jobsById);
+    const jobsById = new Map(jobs.map((j) => [j.id, j]));
+    const jobIds = jobs.map((j) => j.id);
+    const [item] = await loadItems(and(eq(applications.id, applicationId), inJobs(jobIds)), jobsById);
     if (!item) throw new AppError('Application not found', 404);
     // The candidate's other applications to this employer (shown on the candidate page)
     const others = item.candidate.id
-      ? (await loadItems({ candidateId: new Types.ObjectId(item.candidate.id), jobId: { $in: jobs.map((j) => j._id) } }, jobsById))
+      ? (await loadItems(and(eq(applications.candidateId, item.candidate.id), inJobs(jobIds)), jobsById))
           .filter((o) => o.id !== item.id)
           .map((o) => ({ id: o.id, status: o.status, createdAt: o.createdAt, job: o.job }))
       : [];
     // Full AI evaluation for the candidate page (advisory)
-    const evaluation: any = await AiMatchEvaluationModel.findOne({ applicationId: item.id })
-      .select('overallScore recommendation confidenceLevel recruiterSummary strengths concerns requiredSkillsMatched requiredSkillsMissing preferredSkillsMissing aiModel updatedAt')
-      .lean();
+    const [evaluation] = await db
+      .select({
+        overallScore: aiMatchEvaluations.overallScore,
+        recommendation: aiMatchEvaluations.recommendation,
+        confidenceLevel: aiMatchEvaluations.confidenceLevel,
+        recruiterSummary: aiMatchEvaluations.recruiterSummary,
+        strengths: aiMatchEvaluations.strengths,
+        concerns: aiMatchEvaluations.concerns,
+        requiredSkillsMatched: aiMatchEvaluations.requiredSkillsMatched,
+        requiredSkillsMissing: aiMatchEvaluations.requiredSkillsMissing,
+        aiModel: aiMatchEvaluations.aiModel,
+        updatedAt: aiMatchEvaluations.updatedAt,
+      })
+      .from(aiMatchEvaluations)
+      .where(eq(aiMatchEvaluations.applicationId, item.id))
+      .limit(1);
     const aiMatch = evaluation
       ? {
           score: evaluation.overallScore,
@@ -171,32 +233,35 @@ export const employerPipelineService = {
   },
 
   async setInterest(employerId: string, applicationId: string, interest: ApplicationInterest | null) {
-    if (!Types.ObjectId.isValid(applicationId)) throw new AppError('Application not found', 404);
-    const application = await ApplicationModel.findById(applicationId).select('+interest jobId');
+    if (!isUuid(applicationId)) throw new AppError('Application not found', 404);
+    const [application] = await db
+      .select({ id: applications.id, employerId: jobs.employerId })
+      .from(applications)
+      .leftJoin(jobs, eq(jobs.id, applications.jobId))
+      .where(eq(applications.id, applicationId))
+      .limit(1);
     if (!application) throw new AppError('Application not found', 404);
-    const job = await JobModel.findById(application.jobId).select('employerId');
-    if (!job || job.employerId.toString() !== employerId) throw new AppError('Forbidden', 403);
+    if (!application.employerId || application.employerId !== employerId) throw new AppError('Forbidden', 403);
 
-    if (interest) application.interest = interest;
-    else application.set('interest', undefined);
-    await application.save();
-    return { application: { id: String(application._id), interest: interest ?? null } };
+    // null clears the mark
+    await db.update(applications).set({ interest: interest ?? null }).where(eq(applications.id, applicationId));
+    return { application: { id: application.id, interest: interest ?? null } };
   },
 
   async findCandidates(employerId: string, jobId: string) {
     const jobs = await employerJobs(employerId);
-    const jobsById = new Map(jobs.map((j) => [String(j._id), j]));
+    const jobsById = new Map(jobs.map((j) => [j.id, j]));
     const job = jobsById.get(jobId);
     if (!job) throw new AppError('Job not found', 404);
 
-    const otherJobIds = jobs.filter((j) => String(j._id) !== jobId).map((j) => j._id);
+    const otherJobIds = jobs.filter((j) => j.id !== jobId).map((j) => j.id);
     if (!otherJobIds.length) return { job: { id: jobId, title: job.title }, matches: [] };
 
     const [items, alreadyApplied] = await Promise.all([
-      loadItems({ jobId: { $in: otherJobIds } }, jobsById),
-      ApplicationModel.distinct('candidateId', { jobId: job._id }),
+      loadItems(inJobs(otherJobIds), jobsById),
+      db.selectDistinct({ candidateId: applications.candidateId }).from(applications).where(eq(applications.jobId, job.id)),
     ]);
-    const applied = new Set(alreadyApplied.map(String));
+    const applied = new Set(alreadyApplied.map((a) => String(a.candidateId)));
 
     // One entry per candidate: their latest application, plus every job they applied to
     const byCandidate = new Map<string, { latest: PipelineItem; appliedTo: string[] }>();
@@ -213,7 +278,7 @@ export const employerPipelineService = {
     const matches = [...byCandidate.values()]
       .map(({ latest, appliedTo }) => {
         const c = latest.candidate;
-        const { skillScore, matchedSkills } = calculateSkillScore(job.skills ?? [], c.skills);
+        const { skillScore, matchedSkills } = calculateSkillScore(job.skills, c.skills);
         const score = Math.min(
           100,
           skillScore + getTitleMatchScore(job.title, c.title) + getTextMatchScore(jobText, [c.title, c.summary].join(' '))

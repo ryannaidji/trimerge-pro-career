@@ -16,7 +16,7 @@
 
 | Variable | Used by | Secret? | Local value |
 |---|---|---|---|
-| `MONGODB_URI` | API | **Yes** (contains DB password) | Docker `mongo` service, no password |
+| `DATABASE_URL` | API | **Yes** (contains DB password) | Docker `postgres` service, local-only password `trimerge` |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | API | **Yes** | random, generated locally |
 | `MAILGUN_API_KEY` | API (`MAIL_DRIVER=mailgun`) | **Yes** | not set (`console` driver) |
 | `CLOUDINARY_URL` | API (`STORAGE_DRIVER=cloudinary`) | **Yes** | not set (`local` driver) |

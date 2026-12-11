@@ -1,9 +1,8 @@
-// AI ranking end to end: in-memory MongoDB + a fake LLM (the openai SDK is mocked, so no real API
+// AI ranking end to end: in-memory PostgreSQL (PGlite) + a fake LLM (the openai SDK is mocked, so no real API
 // is ever called). Checks scoring, ranking order, ownership, the disabled state and the AI sort.
 // Author: Ryan Naidji
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { eq } from 'drizzle-orm';
 
 // Fake LLM: the score is read from a "SCORE=NN" marker in the resume text of the prompt
 const fakeLlm = jest.fn(async (body: any) => {
@@ -36,16 +35,14 @@ jest.mock('openai', () => ({
 }));
 
 import app from '../src/app';
-import { UserModel } from '../src/modules/users/user.model';
-import { JobModel } from '../src/modules/jobs/job.model';
-import { CandidateProfileModel } from '../src/modules/candidates/candidate.model';
-import { ApplicationModel } from '../src/modules/applications/application.model';
+import { db } from '../src/db/client';
+import { applications, candidateProfiles, jobs, users } from '../src/db/schema';
+import { startTestDatabase, stopTestDatabase } from './helpers/db';
 import { EMPLOYMENT_TYPES } from '../src/modules/jobs/job.constants';
 import { ALL_DEPARTMENTS } from '../src/modules/jobs/departments';
 import { waitForAiQueue } from '../src/modules/ai-matching/ai-ranking.service';
 import { signTestToken } from './helpers/token';
 
-let mongo: MongoMemoryServer;
 let employerToken: string;
 let otherEmployerToken: string;
 let jobId: string;
@@ -53,42 +50,42 @@ let jobId: string;
 const SAVED_ENV = { ...process.env };
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri());
+  await startTestDatabase();
 
-  const user = (email: string, accountType: string, firstName: string) =>
-    UserModel.create({ email, accountType, passwordHash: 'x', status: 'ACTIVE', profile: { firstName, lastName: 'Test' } });
+  const user = async (email: string, accountType: 'EMPLOYER' | 'TALENT', firstName: string) => {
+    const [row] = await db.insert(users)
+      .values({ email, accountType, passwordHash: 'x', status: 'ACTIVE', firstName, lastName: 'Test' })
+      .returning();
+    return row!;
+  };
 
   const employer = await user('recruiter@test.com', 'EMPLOYER', 'Rita');
   const other = await user('other@test.com', 'EMPLOYER', 'Otto');
-  employerToken = signTestToken({ userId: String(employer._id), email: employer.email, accountType: 'EMPLOYER' });
-  otherEmployerToken = signTestToken({ userId: String(other._id), email: other.email, accountType: 'EMPLOYER' });
+  employerToken = signTestToken({ userId: employer.id, email: employer.email, accountType: 'EMPLOYER' });
+  otherEmployerToken = signTestToken({ userId: other.id, email: other.email, accountType: 'EMPLOYER' });
 
-  const job = await JobModel.create({
-    employerId: employer._id, title: 'Python developer', description: 'Build APIs in Python on AWS.',
+  const [job] = await db.insert(jobs).values({
+    employerId: employer.id, title: 'Python developer', description: 'Build APIs in Python on AWS.',
     employmentType: EMPLOYMENT_TYPES[0], department: ALL_DEPARTMENTS[0], skills: ['Python', 'AWS'],
-  });
-  jobId = String(job._id);
+  }).returning();
+  jobId = job!.id;
 
   // Three applicants with readable resumes (scores 55, 92, 74) and one without a resume
   const people: [string, number | null][] = [['Ann', 55], ['Ben', 92], ['Cleo', 74], ['Dan', null]];
   for (const [name, score] of people) {
     const candidate = await user(`${name.toLowerCase()}@test.com`, 'TALENT', name);
-    await CandidateProfileModel.create({
-      userId: candidate._id,
+    await db.insert(candidateProfiles).values({
+      userId: candidate.id,
       ...(score !== null && {
         resumeText: `Experienced Python developer. Built many APIs and services over five years. SCORE=${score}`,
-        resumeParsingStatus: 'SUCCESS',
+        resumeParsingStatus: 'SUCCESS' as const,
       }),
     });
-    await ApplicationModel.create({ jobId: job._id, candidateId: candidate._id, status: 'PENDING' });
+    await db.insert(applications).values({ jobId, candidateId: candidate.id, status: 'PENDING' });
   }
 }, 120000);
 
-afterAll(async () => {
-  await mongoose.disconnect();
-  await mongo?.stop();
-});
+afterAll(stopTestDatabase);
 
 afterEach(() => {
   process.env = { ...SAVED_ENV };
@@ -149,7 +146,7 @@ describe('AI ranking (integration, fake LLM)', () => {
   });
 
   it('marks scores outdated when the job changes', async () => {
-    await JobModel.updateOne({ _id: jobId }, { $set: { description: 'Build APIs in Python and Go on AWS.' } });
+    await db.update(jobs).set({ description: 'Build APIs in Python and Go on AWS.' }).where(eq(jobs.id, jobId));
     const res = await getRanking();
     expect(res.body.counts).toMatchObject({ scored: 0, outdated: 3 });
     expect(res.body.ranked[0].ai.isCurrent).toBe(false);

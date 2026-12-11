@@ -71,7 +71,7 @@ Resulting layout:
 
 ```
 apps/
-  api/   backend (Express, MongoDB)
+  api/   backend (Express, PostgreSQL)
   web/   frontend (Next.js, Netlify)
 docs/
 README.md

@@ -6,12 +6,11 @@
 // (LLM_MIN_INTERVAL_MS) so free tiers such as Groq stay under their rate limits.
 // Nothing is called unless AI matching is enabled (AI_MATCHING_ENABLED=true) and configured.
 // Author: Ryan Naidji
-import { Types } from 'mongoose';
+import { and, eq, getTableColumns, inArray } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { JobModel } from '../jobs/job.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
-import { ApplicationModel } from '../applications/application.model';
-import { AiMatchEvaluationModel } from './ai-match.model';
+import { db } from '../../db/client';
+import { aiMatchEvaluations, applications, candidateProfiles, jobs, users, type JobRow } from '../../db/schema';
+import { isUuid } from '../../db/mappers';
 import { aiMatchService, buildJobSnapshot, createHash, isAiMatchingAvailable } from './ai-match.service';
 import { getLlmConfig, llmLabel } from './llm-client';
 
@@ -73,58 +72,73 @@ export async function waitForAiQueue() {
 // ---------------------------------------------------------------------------------------------
 
 async function ownJob(employerId: string, jobId: string) {
-  if (!Types.ObjectId.isValid(jobId)) throw new AppError('Job not found', 404);
-  const job = await JobModel.findOne({ _id: jobId, employerId });
+  if (!isUuid(jobId)) throw new AppError('Job not found', 404);
+  const [job] = await db.select().from(jobs).where(and(eq(jobs.id, jobId), eq(jobs.employerId, employerId))).limit(1);
   if (!job) throw new AppError('Job not found', 404);
   return job;
 }
 
-type AppLite = {
-  _id: Types.ObjectId;
-  candidateId: any;
-  status: string;
-  createdAt: Date;
-  aiMatchStatus?: string;
-  aiError?: string;
-};
+// Evaluation columns without the large raw answer and job snapshot
+const { rawResponse: _rawResponse, jobSnapshot: _jobSnapshot, ...evaluationColumns } = getTableColumns(aiMatchEvaluations);
 
 /** Applications of the job, their profiles and evaluations, and whether each score is current. */
-async function loadJobState(job: any) {
-  const apps = (await ApplicationModel.find({ jobId: job._id })
-    .select('candidateId status createdAt aiMatchStatus aiError')
-    .populate('candidateId', 'email profile.firstName profile.lastName')
-    .lean()) as unknown as AppLite[];
+async function loadJobState(job: JobRow) {
+  const rows = await db
+    .select({
+      app: {
+        id: applications.id,
+        candidateId: applications.candidateId,
+        status: applications.status,
+        createdAt: applications.createdAt,
+        aiMatchStatus: applications.aiMatchStatus,
+        aiError: applications.aiError,
+      },
+      user: { id: users.id, email: users.email, firstName: users.firstName, lastName: users.lastName },
+    })
+    .from(applications)
+    .leftJoin(users, eq(users.id, applications.candidateId))
+    .where(eq(applications.jobId, job.id));
 
-  const userIds = apps.map((a) => a.candidateId?._id).filter(Boolean);
+  const userIds = rows.map((r) => r.user?.id).filter((id): id is string => Boolean(id));
+  const appIds = rows.map((r) => r.app.id);
   const [profiles, evaluations] = await Promise.all([
-    CandidateProfileModel.find({ userId: { $in: userIds } })
-      .select('userId headline jobTitleOrDesiredRole location yearsOfExperience resumeText')
-      .lean(),
-    AiMatchEvaluationModel.find({ applicationId: { $in: apps.map((a) => a._id) } })
-      .select('-rawResponse -jobSnapshot')
-      .lean(),
+    userIds.length
+      ? db
+          .select({
+            userId: candidateProfiles.userId,
+            headline: candidateProfiles.headline,
+            jobTitleOrDesiredRole: candidateProfiles.jobTitleOrDesiredRole,
+            location: candidateProfiles.location,
+            yearsOfExperience: candidateProfiles.yearsOfExperience,
+            resumeText: candidateProfiles.resumeText,
+          })
+          .from(candidateProfiles)
+          .where(inArray(candidateProfiles.userId, userIds))
+      : Promise.resolve([]),
+    appIds.length
+      ? db.select(evaluationColumns).from(aiMatchEvaluations).where(inArray(aiMatchEvaluations.applicationId, appIds))
+      : Promise.resolve([]),
   ]);
-  const profileByUser = new Map(profiles.map((p: any) => [String(p.userId), p]));
-  const evaluationByApp = new Map(evaluations.map((e: any) => [String(e.applicationId), e]));
+  const profileByUser = new Map(profiles.map((p) => [p.userId, p]));
+  const evaluationByApp = new Map(evaluations.map((e) => [e.applicationId, e]));
   const jobHash = createHash(buildJobSnapshot(job));
 
-  return apps.map((a) => {
-    const user = a.candidateId && typeof a.candidateId === 'object' ? a.candidateId : null;
-    const profile: any = user ? profileByUser.get(String(user._id)) : null;
-    const evaluation: any = evaluationByApp.get(String(a._id)) ?? null;
+  return rows.map(({ app, user }) => {
+    const profile = user ? profileByUser.get(user.id) ?? null : null;
+    const evaluation = evaluationByApp.get(app.id) ?? null;
     const isCurrent = Boolean(
       evaluation &&
         evaluation.jobContentHash === jobHash &&
         evaluation.resumeTextHash === createHash(profile?.resumeText)
     );
-    return { app: a, user, profile, evaluation, isCurrent };
+    return { app, user, profile, evaluation, isCurrent };
   });
 }
 
 type JobState = Awaited<ReturnType<typeof loadJobState>>[number];
 
 const needsScoring = (s: JobState) =>
-  !isQueued(String(s.app._id)) && (s.app.aiMatchStatus !== 'COMPLETED' || !s.evaluation || !s.isCurrent);
+  !isQueued(s.app.id) && (s.app.aiMatchStatus !== 'COMPLETED' || !s.evaluation || !s.isCurrent);
 
 export const aiRankingService = {
   async getJobRanking(employerId: string, jobId: string, limit = 10) {
@@ -133,7 +147,7 @@ export const aiRankingService = {
 
     const counts = { total: state.length, scored: 0, outdated: 0, queued: 0, failed: 0, skipped: 0, notScored: 0 };
     for (const s of state) {
-      if (isQueued(String(s.app._id))) counts.queued++;
+      if (isQueued(s.app.id)) counts.queued++;
       else if (s.app.aiMatchStatus === 'COMPLETED' && s.evaluation) s.isCurrent ? counts.scored++ : counts.outdated++;
       else if (s.app.aiMatchStatus === 'FAILED') counts.failed++;
       else if (s.app.aiMatchStatus === 'SKIPPED') counts.skipped++;
@@ -141,16 +155,16 @@ export const aiRankingService = {
     }
 
     const ranked = state
-      .filter((s) => s.evaluation)
+      .flatMap((s) => (s.evaluation ? [{ ...s, evaluation: s.evaluation }] : []))
       .sort((a, b) => b.evaluation.overallScore - a.evaluation.overallScore || b.evaluation.confidenceScore - a.evaluation.confidenceScore)
       .slice(0, limit)
       .map((s, index) => ({
         rank: index + 1,
-        applicationId: String(s.app._id),
+        applicationId: s.app.id,
         status: s.app.status,
         appliedAt: s.app.createdAt,
         candidate: {
-          name: [s.user?.profile?.firstName, s.user?.profile?.lastName].filter(Boolean).join(' ') || s.user?.email || 'Candidate',
+          name: [s.user?.firstName, s.user?.lastName].filter(Boolean).join(' ') || s.user?.email || 'Candidate',
           title: s.profile?.jobTitleOrDesiredRole || s.profile?.headline || '',
           location: s.profile?.location || '',
           yearsOfExperience: s.profile?.yearsOfExperience || '',
@@ -172,17 +186,17 @@ export const aiRankingService = {
 
     // Reasons shown for applicants the AI could not score (e.g. no readable resume)
     const problems = state
-      .filter((s) => !isQueued(String(s.app._id)) && (s.app.aiMatchStatus === 'FAILED' || s.app.aiMatchStatus === 'SKIPPED'))
+      .filter((s) => !isQueued(s.app.id) && (s.app.aiMatchStatus === 'FAILED' || s.app.aiMatchStatus === 'SKIPPED'))
       .slice(0, 20)
       .map((s) => ({
-        applicationId: String(s.app._id),
-        name: [s.user?.profile?.firstName, s.user?.profile?.lastName].filter(Boolean).join(' ') || 'Candidate',
+        applicationId: s.app.id,
+        name: [s.user?.firstName, s.user?.lastName].filter(Boolean).join(' ') || 'Candidate',
         status: s.app.aiMatchStatus,
         reason: s.app.aiError || '',
       }));
 
     return {
-      job: { id: String(job._id), title: job.title },
+      job: { id: job.id, title: job.title },
       ai: { enabled: isAiMatchingAvailable(), model: llmLabel() },
       running: counts.queued > 0,
       counts,
@@ -197,12 +211,9 @@ export const aiRankingService = {
       throw new AppError('AI ranking is turned off. An administrator must enable it (AI_MATCHING_ENABLED and LLM_PROVIDER).', 400);
     }
     const state = await loadJobState(job);
-    const ids = state.filter(needsScoring).map((s) => String(s.app._id));
+    const ids = state.filter(needsScoring).map((s) => s.app.id);
     if (ids.length) {
-      await ApplicationModel.updateMany(
-        { _id: { $in: ids } },
-        { $set: { aiMatchStatus: 'PENDING' }, $unset: { aiError: '' } }
-      );
+      await db.update(applications).set({ aiMatchStatus: 'PENDING', aiError: null }).where(inArray(applications.id, ids));
     }
     const queuedCount = enqueueAiEvaluations(ids);
     return { queued: queuedCount, message: queuedCount ? `${queuedCount} applicant(s) queued for AI scoring.` : 'Every applicant already has a current AI score.' };

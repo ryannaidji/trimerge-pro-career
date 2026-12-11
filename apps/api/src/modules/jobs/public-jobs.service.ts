@@ -1,50 +1,47 @@
-import { escapeRegex } from '../../utils/escape-regex';
+import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { employerProfiles, jobs, type JobRow } from '../../db/schema';
+import { publicJob, withId } from '../../db/mappers';
 import { AppError } from '../../utils/app-error';
-import { JobModel } from './job.model';
-import { EmployerProfileModel } from '../employers/employer.model';
+import { ListJobsQuery } from './job.schemas';
+import { assertId, jobKeywordFilter, jobLocationFilter, pageParams } from './job.service';
 
-/** Add the employer's public company name and logo to each job (#53). */
-async function withCompany(jobs: any[]) {
-  const ids = [...new Set(jobs.map((j) => String(j.employerId)))];
-  const profiles = await EmployerProfileModel.find({ userId: { $in: ids } }).select('userId companyName logoUrl').lean();
-  const byUser = new Map(profiles.map((p: any) => [String(p.userId), p]));
-  return jobs.map((j) => {
-    const plain = typeof j.toJSON === 'function' ? j.toJSON() : j;
-    const company = byUser.get(String(j.employerId)) as { companyName?: string; logoUrl?: string } | undefined;
+/** Add the employer's public company name and logo to each job (#53). Tags are never included. */
+async function withCompany(rows: JobRow[]) {
+  const ids = [...new Set(rows.map((j) => j.employerId))];
+  const profiles = ids.length
+    ? await db
+        .select({ userId: employerProfiles.userId, logoUrl: employerProfiles.logoUrl })
+        .from(employerProfiles)
+        .where(inArray(employerProfiles.userId, ids))
+    : [];
+  const byUser = new Map(profiles.map((p) => [p.userId, p]));
+  return rows.map((j) => {
+    const company = byUser.get(j.employerId);
     // TriMerge is the only company on the platform; an older employer profile may still hold a logo
-    return { ...plain, company: { name: 'TriMerge', logoUrl: company?.logoUrl } };
+    return { ...withId(publicJob(j)), company: { name: 'TriMerge', logoUrl: company?.logoUrl ?? undefined } };
   });
 }
-import { ListJobsQuery } from './job.schemas';
 
 export const publicJobService = {
   async list(query: ListJobsQuery) {
-    const { page, limit, employmentType, department, location, search } = query;
+    const { employmentType, department, location, search } = query;
+    const { page, limit, offset } = pageParams(query.page, query.limit, 10);
 
-    const filter: any = {
-      status: 'OPEN',
-    };
+    const conditions: SQL[] = [eq(jobs.status, 'OPEN')];
+    if (employmentType) conditions.push(eq(jobs.employmentType, employmentType));
+    if (department) conditions.push(eq(jobs.department, department));
+    if (location) conditions.push(jobLocationFilter(location));
+    if (search) conditions.push(jobKeywordFilter(search));
+    const where = and(...conditions);
 
-    if (employmentType) filter.employmentType = employmentType;
-    if (department) filter.department = department;
-    if (location) filter.location = { $regex: escapeRegex(location), $options: 'i' };
-    if (search) {
-      filter.$or = [
-        { title: { $regex: escapeRegex(search), $options: 'i' } },
-        { description: { $regex: escapeRegex(search), $options: 'i' } },
-        { skills: { $regex: escapeRegex(search), $options: 'i' } },
-      ];
-    }
-
-    const skip = (page - 1) * limit;
-
-    const [jobs, total] = await Promise.all([
-      JobModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      JobModel.countDocuments(filter),
+    const [rows, total] = await Promise.all([
+      db.select().from(jobs).where(where).orderBy(desc(jobs.createdAt), desc(jobs.id)).offset(offset).limit(limit),
+      db.$count(jobs, where),
     ]);
 
     return {
-      jobs: await withCompany(jobs),
+      jobs: await withCompany(rows),
       pagination: {
         page,
         limit,
@@ -55,7 +52,8 @@ export const publicJobService = {
   },
 
   async getById(id: string) {
-    const job = await JobModel.findOne({ _id: id, status: 'OPEN' });
+    assertId(id);
+    const [job] = await db.select().from(jobs).where(and(eq(jobs.id, id), eq(jobs.status, 'OPEN'))).limit(1);
 
     if (!job) {
       throw new AppError('Job not found', 404);

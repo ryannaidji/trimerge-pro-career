@@ -1,11 +1,12 @@
 // Server entrypoint
 import { env } from './config/env';
-import { connectDB } from './lib/db';
+import { connectDatabase } from './db/client';
 import app from './app';
 
 async function startServer() {
   try {
-    await connectDB(env.MONGODB_URI);
+    // Connects to PostgreSQL and applies pending schema migrations (apps/api/drizzle)
+    await connectDatabase(env.DATABASE_URL);
     app.listen(env.PORT, () => {
       console.log(`🚀 API running on port ${env.PORT} [${env.NODE_ENV}]`);
     });
