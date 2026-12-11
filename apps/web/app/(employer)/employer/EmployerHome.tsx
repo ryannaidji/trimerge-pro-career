@@ -1,117 +1,178 @@
 "use client";
 
-// Employer home (Indeed "Employer home" pattern): welcome, recent job activity
-// and one card per section of the portal.
+// Employer home (docs/brand-redesign.md): greeting with the two main actions, key numbers,
+// applications awaiting review and recent job posts, and shortcuts to the other sections.
 // Author: Ryan Naidji
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, BriefcaseBusiness, CalendarDays, Clock, FolderOpen, UserSearch, Users } from "lucide-react";
+import { ArrowRight, BarChart3, BriefcaseBusiness, CalendarDays, Clock, FolderOpen, Plus, UserSearch, Users } from "lucide-react";
 import { authFetch } from "@/app/util/session";
 import { useUser } from "@/contexts/userContext/userContext";
 
 type RecentJob = { id: string; title: string; location: string; status: string; total: number | null; awaiting: number | null };
+type Pending = { id: string; createdAt: string; candidate: { name: string }; job: { id: string; title: string } | null };
+type Numbers = { openJobs: number | null; awaiting: number | null; interviewing: number | null; applicants: number | null };
 
-const SECTIONS = [
-  { icon: BriefcaseBusiness, title: "Jobs", text: "Post, edit and manage your job posts.", links: [{ href: "/employer/jobs/new", label: "Post a job" }, { href: "/employer/jobs", label: "View your jobs" }] },
-  { icon: UserSearch, title: "Talent search", text: "Search candidate profiles by role, skills and location.", links: [{ href: "/employer/talent-search", label: "Search candidates" }] },
-  { icon: Users, title: "Candidates", text: "Review the people who applied to your jobs and update their status.", links: [{ href: "/employer/candidates", label: "Review candidates" }] },
-  { icon: CalendarDays, title: "Interviews", text: "Schedule and track interviews with candidates.", links: [{ href: "/employer/interviews", label: "See interviews" }] },
-  { icon: BarChart3, title: "Analytics", text: "See how your job posts perform.", links: [{ href: "/employer/analytics", label: "Go to analytics" }] },
-  { icon: FolderOpen, title: "Tools", text: "Helpful tools to write job posts and manage your company.", links: [{ href: "/employer/tools", label: "Open tools" }] },
+const SHORTCUTS = [
+  { href: "/employer/talent-search", icon: UserSearch, title: "Talent search", text: "Find people by role, skills and location." },
+  { href: "/employer/interviews", icon: CalendarDays, title: "Interviews", text: "Schedule and track interviews." },
+  { href: "/employer/analytics", icon: BarChart3, title: "Analytics", text: "See how TriMerge job posts perform." },
+  { href: "/employer/tools", icon: FolderOpen, title: "Tools", text: "Helpers to write TriMerge job posts." },
 ];
+
+async function getJson(path: string) {
+  const res = await authFetch(path).catch(() => null);
+  return res && res.ok ? res.json() : null;
+}
 
 export default function EmployerHome() {
   const { state } = useUser();
   const firstName = state.user?.profile?.firstName;
   const [jobs, setJobs] = useState<RecentJob[] | null>(null);
+  const [pending, setPending] = useState<Pending[] | null>(null);
+  const [numbers, setNumbers] = useState<Numbers>({ openJobs: null, awaiting: null, interviewing: null, applicants: null });
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      try {
-        // Counts come with the jobs (one request; see GET /jobs/employer/my-jobs)
-        const res = await authFetch("/api/v1/jobs/employer/my-jobs?page=1&limit=4&sort=newest");
-        const data = res.ok ? await res.json() : { jobs: [] };
-        const list: Array<Record<string, unknown> & { candidates?: { total: number; new: number } }> = Array.isArray(data?.jobs) ? data.jobs : [];
-        const withCounts: RecentJob[] = list.map((j) => ({
-          id: String(j.id ?? j._id ?? ""),
-          title: String(j.title ?? "Untitled job"),
-          location: String(j.location ?? "Remote"),
-          status: String(j.status ?? ""),
-          total: j.candidates?.total ?? null,
-          awaiting: j.candidates?.new ?? null,
-        }));
-        if (alive) setJobs(withCounts);
-      } catch {
-        if (alive) setJobs([]);
-      }
+      // Three small requests: recent jobs with their counts, open job total, applications awaiting review with stage counts
+      const [recent, open, apps] = await Promise.all([
+        getJson("/api/v1/jobs/employer/my-jobs?page=1&limit=5&sort=newest"),
+        getJson("/api/v1/jobs/employer/my-jobs?page=1&limit=1&status=OPEN"),
+        getJson("/api/v1/applications/employer?status=PENDING&limit=5"),
+      ]);
+      if (!alive) return;
+      const list: Array<Record<string, unknown> & { candidates?: { total: number; new: number } }> = Array.isArray(recent?.jobs) ? recent.jobs : [];
+      setJobs(list.map((j) => ({
+        id: String(j.id ?? j._id ?? ""),
+        title: String(j.title ?? "Untitled job"),
+        location: String(j.location ?? "Remote"),
+        status: String(j.status ?? ""),
+        total: j.candidates?.total ?? null,
+        awaiting: j.candidates?.new ?? null,
+      })));
+      setPending(Array.isArray(apps?.applications) ? apps.applications : []);
+      setNumbers({
+        openJobs: open?.pagination?.total ?? null,
+        awaiting: apps?.counts?.PENDING ?? null,
+        interviewing: apps?.counts?.INTERVIEWING ?? null,
+        applicants: apps?.counts?.ALL ?? null,
+      });
     })();
     return () => { alive = false; };
   }, []);
 
+  const stats = [
+    { label: "Open jobs", value: numbers.openJobs, href: "/employer/jobs" },
+    { label: "Awaiting review", value: numbers.awaiting, href: "/employer/candidates", highlight: true },
+    { label: "Interviewing", value: numbers.interviewing, href: "/employer/candidates" },
+    { label: "Applications in total", value: numbers.applicants, href: "/employer/candidates" },
+  ];
+
   return (
-    <div style={{ display: "grid", gap: "1.75rem" }}>
-      <div>
-        <p style={{ margin: 0, color: "#595959", fontWeight: 600 }}>Employer home</p>
-        <h1 style={{ margin: "0.5rem 0 0", fontSize: "2rem", fontWeight: 400, color: "#2d2d2d" }}>
-          Welcome{firstName ? <>, <strong style={{ fontWeight: 800 }}>{firstName}</strong></> : null}
-        </h1>
-      </div>
-
-      <section aria-labelledby="recent-jobs-heading">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", gap: "1rem" }}>
-          <h2 id="recent-jobs-heading" style={{ margin: 0, fontSize: "1.05rem" }}>Recent job activity</h2>
-          <Link href="/employer/jobs" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontWeight: 700, color: "var(--tp-primary)", textDecoration: "none" }}>
-            View all jobs <ArrowRight size={16} aria-hidden />
-          </Link>
+    <div className="eh-page">
+      <header className="eh-head">
+        <div>
+          <h1>{firstName ? `Good to see you, ${firstName}` : "Good to see you"}</h1>
+          <p>Here is what needs your attention in TriMerge hiring today.</p>
         </div>
-        {jobs === null ? (
-          <p style={{ color: "#595959" }}>Loading your jobs…</p>
-        ) : jobs.length === 0 ? (
-          <div className="emp-card emp-empty">
-            <h2>No jobs yet</h2>
-            <p>Post your first job to start receiving applications.</p>
-            <Link href="/employer/jobs/new" className="tp-btn-primary" style={{ display: "inline-flex", marginTop: "0.5rem" }}>Post a job</Link>
-          </div>
-        ) : (
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))", gap: "1rem" }}>
-            {jobs.map((j) => (
-              <li key={j.id} className="emp-card" style={{ padding: "1rem 1.1rem", display: "grid", gap: "0.45rem", alignContent: "start" }}>
-                <Link href={`/employer/candidates?jobId=${encodeURIComponent(j.id)}`} style={{ fontWeight: 700, color: "#2d2d2d" }}>{j.title}</Link>
-                <span style={{ fontSize: "0.85rem", color: "#595959" }}>{j.location}{j.status === "DRAFT" ? " · Draft" : j.status === "CLOSED" ? " · Closed" : ""}</span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.88rem" }}>
-                  <Users size={15} aria-hidden /> {j.total ?? "–"} candidate{j.total === 1 ? "" : "s"}
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.88rem" }}>
-                  <Clock size={15} aria-hidden /> {j.awaiting ?? "–"} awaiting review
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <div className="eh-head-actions">
+          <Link href="/employer/candidates" className="tp-btn-secondary">Review candidates</Link>
+          <Link href="/employer/jobs/new" className="tp-btn-primary"><Plus size={17} aria-hidden /> Post a job</Link>
+        </div>
+      </header>
 
-      <section aria-labelledby="sections-heading">
-        <h2 id="sections-heading" className="sr-only">Sections</h2>
-        <ul className="emp-card-grid" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {SECTIONS.map(({ icon: Icon, title, text, links }) => (
-            <li key={title} className="emp-card" style={{ padding: "1.4rem 1.5rem", display: "grid", gap: "0.9rem", alignContent: "start" }}>
-              <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "1.02rem" }}>
-                <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: 10, background: "#eef4ff", color: "var(--tp-primary)", display: "grid", placeItems: "center" }}><Icon size={19} /></span>
-                {title}
-              </h3>
-              <p style={{ margin: 0, color: "#595959", fontSize: "0.92rem", lineHeight: 1.55, borderTop: "1px solid #e4e2e0", paddingTop: "0.9rem" }}>{text}</p>
-              <div style={{ display: "grid", gap: "0.5rem", borderTop: "1px solid #e4e2e0", paddingTop: "0.9rem" }}>
-                {links.map((l) => (
-                  <Link key={l.href} href={l.href} style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontWeight: 700, color: "var(--tp-primary)", textDecoration: "none", fontSize: "0.92rem" }}>
-                    {l.label} <ArrowRight size={15} aria-hidden />
-                  </Link>
-                ))}
-              </div>
+      <section aria-label="Key numbers">
+        <ul className="eh-stats">
+          {stats.map((s) => (
+            <li key={s.label}>
+              <Link href={s.href} className={`eh-stat${s.highlight ? " eh-stat--gold" : ""}`}>
+                <strong>{s.value ?? "–"}</strong>
+                <span>{s.label}</span>
+              </Link>
             </li>
           ))}
         </ul>
       </section>
+
+      <div className="eh-columns">
+        <div className="eh-main">
+          <section className="emp-card eh-panel" aria-labelledby="eh-pending">
+            <div className="eh-panel-head">
+              <h2 id="eh-pending">Awaiting your review</h2>
+              <Link href="/employer/candidates">All candidates <ArrowRight size={15} aria-hidden /></Link>
+            </div>
+            {pending === null ? (
+              <p className="eh-muted">Loading applications…</p>
+            ) : pending.length === 0 ? (
+              <p className="eh-muted">You are up to date: no application is waiting for a review.</p>
+            ) : (
+              <ul className="eh-rows">
+                {pending.map((a) => (
+                  <li key={a.id}>
+                    <span className="eh-avatar" aria-hidden="true">{a.candidate.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>
+                    <span className="eh-row-main">
+                      <strong>{a.candidate.name}</strong>
+                      <span>Applied to {a.job?.title ?? "a job"} · {new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                    </span>
+                    <Link href={`/employer/candidates/${a.id}`} className="eh-row-link">Review<span className="sr-only"> {a.candidate.name}</span></Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="emp-card eh-panel" aria-labelledby="eh-jobs">
+            <div className="eh-panel-head">
+              <h2 id="eh-jobs">Recent job posts</h2>
+              <Link href="/employer/jobs">All jobs <ArrowRight size={15} aria-hidden /></Link>
+            </div>
+            {jobs === null ? (
+              <p className="eh-muted">Loading your jobs…</p>
+            ) : jobs.length === 0 ? (
+              <div className="emp-empty">
+                <h3>No jobs yet</h3>
+                <p>Post the first TriMerge opening to start receiving applications.</p>
+                <Link href="/employer/jobs/new" className="tp-btn-primary">Post a job</Link>
+              </div>
+            ) : (
+              <ul className="eh-rows">
+                {jobs.map((j) => (
+                  <li key={j.id}>
+                    <span className="eh-job-icon" aria-hidden="true"><BriefcaseBusiness size={17} /></span>
+                    <span className="eh-row-main">
+                      <Link href={`/employer/candidates?jobId=${encodeURIComponent(j.id)}`}><strong>{j.title}</strong></Link>
+                      <span>{j.location}{j.status === "DRAFT" ? " · Draft" : j.status === "CLOSED" ? " · Closed" : ""}</span>
+                    </span>
+                    <span className="eh-job-counts">
+                      <span><Users size={14} aria-hidden /> {j.total ?? "–"}<span className="sr-only"> candidates</span></span>
+                      <span className={j.awaiting ? "eh-new" : undefined}><Clock size={14} aria-hidden /> {j.awaiting ?? "–"} new</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside className="emp-card eh-panel eh-side" aria-labelledby="eh-shortcuts">
+          <h2 id="eh-shortcuts">Shortcuts</h2>
+          <ul>
+            {SHORTCUTS.map(({ href, icon: Icon, title, text }) => (
+              <li key={href}>
+                <Link href={href}>
+                  <span className="eh-job-icon" aria-hidden="true"><Icon size={17} /></span>
+                  <span className="eh-row-main">
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </span>
+                  <ArrowRight size={16} aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
     </div>
   );
 }

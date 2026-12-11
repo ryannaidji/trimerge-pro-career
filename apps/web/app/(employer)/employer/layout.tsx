@@ -4,7 +4,7 @@ import EmployerShell from "./EmployerShell";
 
 export const metadata: Metadata = {
   title: { default: "Employer", template: "%s | Employer | TriMergePRO Careers" },
-  description: "Post jobs, manage candidates and hiring for your company.",
+  description: "Post TriMerge jobs, review candidates and manage TriMerge hiring.",
   robots: { index: false, follow: false },
 };
 

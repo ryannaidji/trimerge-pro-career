@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- TriMerge brand redesign so the site no longer looks like Indeed (`docs/brand-redesign.md`): navy and gold palette from the logo, warm background, Plus Jakarta Sans typeface, gold main buttons; job cards with a sector monogram and "New" / "Top match" badges, now keyboard-accessible; employer portal with a labeled navy sidebar (logo, "Create a job post", recruiter at the bottom), a new top bar ("Welcome back"), underlined sub-tabs and restyled tables, badges and marks. The home hero keeps its original layout (new search placeholders only).
+- Browse jobs layout: filter column on the left, job cards in a grid, and job details in a slide-over panel (Escape, close button or a click outside closes it) instead of the list and details side by side.
+- Employer home layout: key numbers (open jobs, awaiting review, interviewing, applications), "Awaiting your review" list with Review buttons, recent job posts and a shortcuts column.
+- TriMerge-only wording: the "For TriMerge recruiters" page (was "For Employers"), the home page sections, the README and other texts now describe the careers site of TriMerge, where the TriMerge HR team posts openings and reviews applications, not a job board for other companies.
+
+### Fixed
+- Admin dashboard on phones: wide tables scroll inside their card instead of widening the page.
+- Profile page on phones: the form and the resume file field shrink to the screen width (with the new typeface the page was wider than narrow phones and failed the CI mobile checks).
+
 ### Added
 - AI ranking of a job's applicants (Gerri request #2, "top 5-10 resumes with AI"): new **Candidates › AI ranking** tab with Top 5 / 10 / 20 / 50, advisory % match, recruiter summary, required skills met / missing, progress counts and a "Score applicants" button; "Sort by: AI match" and a score badge in Manage candidates; an "AI match" box on the candidate page. API `GET` / `POST /api/v1/applications/employer/ai-ranking`. See `docs/ai.md`.
 - Swappable LLM for AI matching (`apps/api/src/modules/ai-matching/llm-client.ts`): `LLM_PROVIDER` = `groq` (free tier, default for tests) | `ollama` | `openrouter` | `openai` | `anthropic` (Claude, structured outputs) | `custom`, with `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `LLM_MIN_INTERVAL_MS`.

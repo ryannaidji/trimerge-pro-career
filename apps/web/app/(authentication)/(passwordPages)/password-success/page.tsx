@@ -26,7 +26,7 @@ function Page() {
             )}
         >
             <div style={{ display: 'grid', gap: '1rem', textAlign: 'center' }}>
-                <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(22,163,74,0.12), rgba(29,78,216,0.08))' }}>
+                <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(22,163,74,0.12), rgba(27, 63, 139,0.08))' }}>
                     <CheckCircle2 size={30} color="var(--tp-success)" />
                 </div>
                 <div>

@@ -69,7 +69,7 @@ function Navbar() {
         aria-controls="account-menu"
         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.3rem 0.75rem 0.3rem 0.3rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.3)', background: 'white', cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', color: '#0f172a' }}
       >
-        <span aria-hidden="true" style={{ width: '30px', height: '30px', borderRadius: '999px', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '0.75rem' }}>
+        <span aria-hidden="true" style={{ width: '30px', height: '30px', borderRadius: '999px', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '0.75rem' }}>
           {(displayName ?? 'C').charAt(0).toUpperCase()}
         </span>
         My account
@@ -77,7 +77,7 @@ function Navbar() {
       {profileOpen && (
         <div id="account-menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', background: 'white', borderRadius: '12px', boxShadow: '0 8px 24px rgba(15,23,42,0.12)', border: '1px solid rgba(148,163,184,0.18)', padding: '0.5rem', minWidth: '230px', zIndex: 200 }}>
           <div style={{ padding: '0.4rem 0.6rem 0.6rem', borderBottom: '1px solid #f1f5f9', marginBottom: '0.35rem' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Signed in as</div>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Signed in as</div>
             <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a', wordBreak: 'break-all' }}>{user!.email}</div>
           </div>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
@@ -158,7 +158,7 @@ function Navbar() {
               <div style={{ width: '1px', height: '1.5rem', background: 'rgba(148,163,184,0.25)', margin: '0 0.25rem' }} />
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 0.65rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid rgba(148,163,184,0.15)' }}>
-                <div style={{ width: '24px', height: '24px', borderRadius: '999px', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', display: 'grid', placeItems: 'center', fontSize: '0.65rem', fontWeight: 800, flexShrink: 0 }}>
+                <div style={{ width: '24px', height: '24px', borderRadius: '999px', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', display: 'grid', placeItems: 'center', fontSize: '0.65rem', fontWeight: 800, flexShrink: 0 }}>
                   {(displayName ?? 'R').charAt(0).toUpperCase()}
                 </div>
                 <span className="nav-email" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#0f172a', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -166,7 +166,7 @@ function Navbar() {
                 </span>
               </div>
 
-              <button onClick={() => logout()} title="Logout" style={{ padding: '0.5rem', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b', display: 'grid', placeItems: 'center' }}>
+              <button onClick={() => logout()} title="Logout" style={{ padding: '0.5rem', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#5b6475', display: 'grid', placeItems: 'center' }}>
                 <LogOut size={16} />
               </button>
             </div>
@@ -214,7 +214,7 @@ function Navbar() {
               AccountControls
             ) : user ? (
               <>
-                <div style={{ display: 'none', alignItems: 'center', gap: '0.65rem', padding: '0.55rem 0.8rem', borderRadius: '999px', background: 'rgba(29,78,216,0.08)', color: 'var(--tp-primary-dark)' }} className="md:flex">
+                <div style={{ display: 'none', alignItems: 'center', gap: '0.65rem', padding: '0.55rem 0.8rem', borderRadius: '999px', background: 'rgba(27, 63, 139,0.08)', color: 'var(--tp-primary-dark)' }} className="md:flex">
                   <span style={{ width: '0.55rem', height: '0.55rem', borderRadius: '999px', background: 'var(--tp-success)' }} />
                   <span style={{ fontWeight: 800, fontSize: '0.92rem' }}>{displayName}</span>
                 </div>
@@ -265,7 +265,7 @@ function Navbar() {
                 </Link>
               )}
             </div>
-            <div style={{ marginTop: '0.8rem', padding: '0.8rem', borderRadius: '16px', background: 'linear-gradient(135deg, rgba(29,78,216,0.12), rgba(245,166,35,0.12))', color: 'var(--tp-ink)', display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <div style={{ marginTop: '0.8rem', padding: '0.8rem', borderRadius: '16px', background: 'linear-gradient(135deg, rgba(27, 63, 139,0.12), rgba(245,166,35,0.12))', color: 'var(--tp-ink)', display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
               <Sparkles size={16} color="var(--tp-primary)" />
               <span style={{ fontSize: '0.92rem', fontWeight: 700 }}>Built for talents and employers with a modern consulting-grade experience.</span>
             </div>

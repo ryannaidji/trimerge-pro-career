@@ -51,7 +51,7 @@ export default async function Page({ searchParams }: Props) {
       )}
     >
       <div style={{ display: 'grid', gap: '1rem', textAlign: 'center' }}>
-        <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(29,78,216,0.12), rgba(16,185,129,0.08))' }}>
+        <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(27, 63, 139,0.12), rgba(16,185,129,0.08))' }}>
           <CheckCircle2 size={30} color="var(--tp-primary)" />
         </div>
 

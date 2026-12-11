@@ -23,9 +23,10 @@ type Profile = {
   resumeUploadedAt?: string;
 };
 
-const field: React.CSSProperties = { padding: "0.7rem 0.9rem", borderRadius: 10, border: "1px solid #cbd5e1", fontSize: "1rem", width: "100%", boxSizing: "border-box" };
+const field: React.CSSProperties = { padding: "0.7rem 0.9rem", borderRadius: 10, border: "1px solid #cbd5e1", fontSize: "1rem", width: "100%", minWidth: 0, boxSizing: "border-box" };
 const labelStyle: React.CSSProperties = { display: "grid", gap: "0.35rem", fontWeight: 700, fontSize: "0.9rem", color: "#0f172a" };
-const section: React.CSSProperties = { padding: "1.5rem", display: "grid", gap: "1rem" };
+// minWidth 0 and a minmax(0, 1fr) column keep the cards inside narrow phone screens
+const section: React.CSSProperties = { padding: "1.5rem", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1rem", minWidth: 0 };
 
 export default function MyProfilePage() {
   const [form, setForm] = useState<Profile | null>(null);
@@ -102,7 +103,7 @@ export default function MyProfilePage() {
   }
 
   return (
-    <div className="tp-container" style={{ padding: "2.5rem 0", display: "grid", gap: "1.25rem", maxWidth: "52rem" }}>
+    <div className="tp-container" style={{ padding: "2.5rem 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.25rem", maxWidth: "52rem" }}>
       <header>
         <div className="tp-kicker">Candidate</div>
         <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.4rem)", margin: "0.3rem 0 0" }}>My profile</h1>
@@ -128,7 +129,7 @@ export default function MyProfilePage() {
               <p style={{ margin: 0, color: "#334155" }}>
                 Current resume{form.resumeOriginalName ? `: ${form.resumeOriginalName}` : ""}
                 {form.resumeUploadedAt ? ` (uploaded ${new Date(form.resumeUploadedAt).toLocaleDateString()})` : ""}.{" "}
-                <button type="button" onClick={() => void openProtectedFile(form.resumeUrl!)} style={{ background: "none", border: "none", padding: 0, color: "#1d4ed8", textDecoration: "underline", cursor: "pointer", fontSize: "1rem" }}>
+                <button type="button" onClick={() => void openProtectedFile(form.resumeUrl!)} style={{ background: "none", border: "none", padding: 0, color: "#1b3f8b", textDecoration: "underline", cursor: "pointer", fontSize: "1rem" }}>
                   Download
                 </button>
               </p>
@@ -137,14 +138,14 @@ export default function MyProfilePage() {
             )}
             <label style={labelStyle}>
               {form.resumeUrl ? "Replace resume" : "Upload resume"} (PDF or DOCX, up to 5 MB)
-              <input type="file" accept=".pdf,.docx" disabled={uploading} onChange={(e) => void uploadResume(e.target.files?.[0] ?? null)} />
+              <input type="file" accept=".pdf,.docx" style={{ width: "100%", minWidth: 0 }} disabled={uploading} onChange={(e) => void uploadResume(e.target.files?.[0] ?? null)} />
             </label>
             {uploading && <p role="status" style={{ margin: 0 }}>Uploading…</p>}
           </section>
 
           <form onSubmit={save} className="tp-card" style={section} aria-labelledby="details-heading">
             <h2 id="details-heading" style={{ margin: 0, fontSize: "1.2rem" }}>Details</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "1rem" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(14rem, 100%), 1fr))", gap: "1rem" }}>
               <label style={labelStyle}>Desired role<input style={field} value={form.jobTitleOrDesiredRole ?? ""} onChange={set("jobTitleOrDesiredRole")} /></label>
               <label style={labelStyle}>
                 Years of experience

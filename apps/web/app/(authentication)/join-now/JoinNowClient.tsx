@@ -119,7 +119,7 @@ export default function JoinNowClient() {
                     <h2 style={{ margin: '0.35rem 0 0', fontSize: '2rem', letterSpacing: '-0.04em' }}>Start with your role and keep moving.</h2>
                     <p className="tp-lead" style={{ marginTop: '0.6rem' }}>We&apos;ll send you to the right verification and onboarding flow once your account is created.</p>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-                        <span className="tp-chip" style={{ background: 'rgba(29,78,216,0.08)', color: 'var(--tp-primary)' }}>Step 1: Account</span>
+                        <span className="tp-chip" style={{ background: 'rgba(27, 63, 139,0.08)', color: 'var(--tp-primary)' }}>Step 1: Account</span>
                         <span className="tp-chip" style={{ background: 'rgba(255,95,31,0.08)', color: 'var(--tp-accent)' }}>Step 2: Verify email</span>
                         <span className="tp-chip" style={{ background: 'rgba(15,23,42,0.05)', color: 'var(--tp-ink)' }}>Step 3: Onboarding</span>
                     </div>

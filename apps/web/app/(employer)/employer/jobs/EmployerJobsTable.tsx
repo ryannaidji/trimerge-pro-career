@@ -1,6 +1,6 @@
 "use client";
 
-// Employer portal jobs table (phase 2, inspired by Indeed "Jobs"): filters, candidate counts,
+// Employer portal jobs table (phase 2): filters, candidate counts,
 // status per job, drafts with "Finish posting", tags and actions.
 // Data: GET /api/v1/jobs/employer/my-jobs (filters + counts in one request).
 // Author: Ryan Naidji
@@ -156,7 +156,7 @@ export default function EmployerJobsTable({ refreshKey, onEdit, onChanged }: {
     <section aria-labelledby="jobs-table-heading">
       <h2 id="jobs-table-heading" className="sr-only">Your jobs</h2>
 
-      {/* Filters (Indeed pattern: pills + search + sort + result count) */}
+      {/* Filters: status pills, search, sort and result count */}
       <div className="emp-filters">
         <label className="emp-search">
           <Search size={16} aria-hidden />

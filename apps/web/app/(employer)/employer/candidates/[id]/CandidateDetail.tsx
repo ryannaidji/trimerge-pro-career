@@ -1,6 +1,6 @@
 "use client";
 
-// Candidate page (Indeed-style): back link with "2 of 20" and previous / next, header with the
+// Candidate page: back link with "2 of 20" and previous / next, header with the
 // candidate and the job, tabs (Resume shown in the page, Application, Profile) and a side column with
 // the hiring stage, the private mark, contact details and the candidate's other applications.
 // The side column also shows the advisory AI match (score, summary, skills) when the applicant was scored.

@@ -118,7 +118,7 @@ export default function SettingsPage() {
         <h2 id="delete-heading" style={{ margin: 0, fontSize: "1.2rem", color: "#991b1b" }}>Delete account</h2>
         <p style={{ margin: 0, color: "#475569" }}>
           This permanently removes your account and its data: profile, uploaded documents, saved jobs and applications
-          (employers: your company profile and job postings).
+          (recruiters: the TriMerge job posts you manage).
         </p>
         <label style={labelStyle}>Confirm with your password<input style={field} type="password" autoComplete="current-password" required value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} /></label>
         <Message m={delMsg} />

@@ -18,7 +18,7 @@ export default function Page() {
       <ul className="emp-card-grid" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {TOOLS.map(({ icon: Icon, title, text, href, cta }) => (
           <li key={title} className="emp-card" style={{ padding: "1.4rem 1.5rem", display: "grid", gap: "0.9rem", alignContent: "start" }}>
-            <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 12, background: "#eef4ff", color: "var(--tp-primary)", display: "grid", placeItems: "center" }}><Icon size={22} /></span>
+            <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 12, background: "#eef1f7", color: "var(--tp-primary)", display: "grid", placeItems: "center" }}><Icon size={22} /></span>
             <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{title}</h2>
             <p style={{ margin: 0, color: "#595959", fontSize: "0.92rem", lineHeight: 1.55 }}>{text}</p>
             <Link href={href} style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontWeight: 700, color: "var(--tp-primary)", textDecoration: "none" }}>

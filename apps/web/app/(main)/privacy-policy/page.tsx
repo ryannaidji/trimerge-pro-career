@@ -83,7 +83,7 @@ export default function PrivacyPolicyPage() {
           paddingBottom: "4rem",
           paddingInline: "1.5rem",
           background:
-            "linear-gradient(to bottom right,#07172e,#2563eb)",
+            "linear-gradient(to bottom right,#0b1f44,#1b3f8b)",
         }}
       >
         <div
@@ -163,7 +163,7 @@ export default function PrivacyPolicyPage() {
                 {
                   label: "Personal Information",
                   value: "Protected",
-                  color: "#2563eb",
+                  color: "#1b3f8b",
                 },
                 {
                   label: "Information Sales",
@@ -232,7 +232,7 @@ export default function PrivacyPolicyPage() {
             <div
               style={{
                 padding: ".75rem",
-                background: "#2563eb",
+                background: "#1b3f8b",
                 borderRadius: ".75rem",
               }}
             >
@@ -285,7 +285,7 @@ export default function PrivacyPolicyPage() {
                     borderRadius: ".75rem",
                   }}
                 >
-                  <section.icon color="#2563eb" />
+                  <section.icon color="#1b3f8b" />
                 </div>
 
                 <h3 className="text-xl font-bold">
@@ -303,7 +303,7 @@ export default function PrivacyPolicyPage() {
                       style={{
                         width: 7,
                         height: 7,
-                        background: "#2563eb",
+                        background: "#1b3f8b",
                         borderRadius: "999px",
                         marginTop: 8,
                       }}
@@ -334,7 +334,7 @@ export default function PrivacyPolicyPage() {
         >
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Cookie color="#2563eb" />
+              <Cookie color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Cookies
               </h3>
@@ -353,7 +353,7 @@ export default function PrivacyPolicyPage() {
           {/* Added 2026-11-03 to reflect actual data handling (#11). Draft: legal review required. */}
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Globe color="#2563eb" />
+              <Globe color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Service Providers
               </h3>
@@ -378,7 +378,7 @@ export default function PrivacyPolicyPage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <FileText color="#2563eb" />
+              <FileText color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Resume Processing and Automated Tools
               </h3>
@@ -402,7 +402,7 @@ export default function PrivacyPolicyPage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Database color="#2563eb" />
+              <Database color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Data Retention
               </h3>
@@ -419,7 +419,7 @@ export default function PrivacyPolicyPage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Lock color="#2563eb" />
+              <Lock color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Data Security
               </h3>
@@ -436,7 +436,7 @@ export default function PrivacyPolicyPage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <UserCheck color="#2563eb" />
+              <UserCheck color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Your Rights
               </h3>
@@ -493,7 +493,7 @@ export default function PrivacyPolicyPage() {
             maxWidth: "70rem",
             margin: "0 auto",
             background:
-              "linear-gradient(to right,#2563eb,#4338ca)",
+              "linear-gradient(to right,#1b3f8b,#4338ca)",
             borderRadius: "24px",
             padding: "3rem",
             color: "white",
@@ -553,7 +553,7 @@ export default function PrivacyPolicyPage() {
               gap: ".5rem",
               marginTop: "2rem",
               background: "white",
-              color: "#2563eb",
+              color: "#1b3f8b",
               padding: "1rem 2rem",
               borderRadius: "12px",
               fontWeight: 700,

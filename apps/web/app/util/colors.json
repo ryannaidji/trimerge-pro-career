@@ -23,7 +23,7 @@
     "accentOrange": "#F59E0B",
     "neutralText": "#FFFFFF",
     "neutralSubtext": "#E5E7EB",
-    "neutralBorder": "#64748B",
+    "neutralBorder": "#5b6475",
     "neutralWhite": "#0B1F3A",
     "statusSuccess": "#22C55E",
     "statusError": "#EF4444",
@@ -33,7 +33,7 @@
   },
   "Default": {
     "primary": "#1E3A8A",
-    "secondary": "#64748B",
+    "secondary": "#5b6475",
     "accentGreen": "#10B981",
     "accentGreenHover": "#059669",
     "accentOrange": "#F59E0B",
