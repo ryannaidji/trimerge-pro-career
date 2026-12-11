@@ -590,7 +590,7 @@ test('employer: review an applicant and shortlist them (#47, #48)', async ({ pag
   await page.getByLabel('Job', { exact: true }).selectOption({ label: `${jobTitle} (Orlando, FL)` });
   // The candidate opens on their own page (Indeed-style)
   await page.getByRole('link', { name: candidate.name, exact: true }).click();
-  await expect(page).toHaveURL(/\/employer\/candidates\/[a-f0-9]{24}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/employer\/candidates\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 1, name: candidate.name })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('1 of 1')).toBeVisible();
   await page.getByRole('tab', { name: 'Application' }).click();

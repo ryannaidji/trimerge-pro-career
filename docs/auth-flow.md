@@ -3,8 +3,8 @@
 ## Stack
 - Node.js
 - Express
-- MongoDB
-- Mongoose
+- PostgreSQL
+- Drizzle ORM
 - Zod
 - JWT
 - bcryptjs

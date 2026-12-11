@@ -94,7 +94,7 @@ policy update and the bias review below.
   and skips further calls. With a paid provider, also set a hard spending limit in its dashboard.
 - **Retry** returns a clear 400 when AI is disabled.
 - **Advisory only**: the AI ranking and candidate pages state that scores are advisory and humans decide.
-- **Tests never call an API**: `tests/ai-ranking*.test.ts` mock the LLM SDKs (in-memory MongoDB for the end-to-end test).
+- **Tests never call an API**: `tests/ai-ranking*.test.ts` mock the LLM SDKs (in-memory PostgreSQL with PGlite for the end-to-end test).
 - **Estimated cost if enabled** (`gpt-4.1-mini`, ~3k input + 500 output tokens per application):
   roughly $0.002 per application, so 500 applications ≈ $1/month. Prices change; check before enabling.
 

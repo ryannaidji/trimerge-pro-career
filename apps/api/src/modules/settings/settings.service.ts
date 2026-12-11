@@ -1,13 +1,16 @@
 import bcrypt from 'bcryptjs';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { RefreshTokenModel } from '../auth/refresh-token.model';
+import { eq } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { users } from '../../db/schema';
+import { findUserById } from '../users/user.queries';
+import { revokeAllRefreshTokens } from '../auth/auth.store';
 import { ChangePasswordInput } from './settings.schemas';
 import { env } from '../../config/env';
 
 export const settingsService = {
   async changePassword(userId: string, input: ChangePasswordInput) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
@@ -24,13 +27,11 @@ export const settingsService = {
     }
 
     const newPasswordHash = await bcrypt.hash(input.newPassword, Number(env.BCRYPT_ROUNDS));
-    user.passwordHash = newPasswordHash;
-    await user.save();
-
-    await RefreshTokenModel.updateMany(
-      { userId: user._id, revokedAt: { $exists: false } },
-      { $set: { revokedAt: new Date() } }
-    );
+    // New password and sign-out everywhere succeed together
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: newPasswordHash }).where(eq(users.id, user.id));
+      await revokeAllRefreshTokens(user.id, tx);
+    });
 
     return {
       message: 'Password changed successfully. Please log in again.',

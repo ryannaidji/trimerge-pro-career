@@ -1,32 +1,12 @@
-import { Document, Types } from 'mongoose';
+import type { UserRow } from '../../db/schema';
+import type { UserProfileJson, UserWithProfile } from '../../db/mappers';
 
 export type AccountType = 'EMPLOYER' | 'TALENT' | 'ADMIN';
 export type UserStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED';
 
-export interface UserProfile {
-  firstName: string;
-  lastName: string;
-  phone?: string;
-  companyName?: string;
-  avatarUrl?: string;
-}
+// The nested profile object the API returns (stored as flat columns on users)
+export type UserProfile = UserProfileJson;
 
-export interface User {
-  email: string;
-  passwordHash: string;
-  accountType: AccountType;
-  isVerified: boolean;
-  status: UserStatus;
-  profile: UserProfile;
-  lastLoginAt?: Date;
-  agreedToTermsAt?: Date;
-  receiveUpdates?: boolean;
-  onboardingStep?: number;
-  onboardingCompleted?: boolean;
-}
-
-export interface UserDocument extends User, Document {
-  _id: Types.ObjectId;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// A users row, and the API shape with the nested profile (db/mappers.ts toUser)
+export type User = UserRow;
+export type UserWithNestedProfile = UserWithProfile;

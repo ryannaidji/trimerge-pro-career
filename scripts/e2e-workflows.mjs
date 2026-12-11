@@ -135,7 +135,7 @@ step('Candidate: sees own application', r.status === 200 && JSON.stringify(r.dat
 
 // 5. Employer reviews applicants and updates status
 r = await call('applicationsForJob', { method: 'GET', token: employerToken, query: `?jobId=${jobId}` });
-const appId = JSON.stringify(r.data).match(/"(?:id|_id)":"([a-f0-9]{24})"/)?.[1];
+const appId = JSON.stringify(r.data).match(/"(?:id|_id)":"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/)?.[1];
 step('Employer: list applicants for job', r.status === 200 && JSON.stringify(r.data).includes(candidateEmail.split('@')[0]) || !!appId, `status ${r.status}`);
 const apps = await api(`/api/v1/applications/job/${jobId}`, { token: employerToken });
 const applicationId = apps.data?.applications?.[0]?.id || apps.data?.applications?.[0]?._id || apps.data?.data?.[0]?.id;

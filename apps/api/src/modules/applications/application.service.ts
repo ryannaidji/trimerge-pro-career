@@ -1,19 +1,29 @@
-import crypto from 'crypto';
 import path from 'path';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { JobModel } from '../jobs/job.model';
-import { ApplicationModel } from './application.model';
+import { db } from '../../db/client';
+import {
+  aiMatchEvaluations,
+  applications,
+  candidateProfiles,
+  jobs,
+  users,
+  type ApplicationRow,
+} from '../../db/schema';
+import { candidateApplication, isUuid, publicJob, withId } from '../../db/mappers';
 import { CreateApplicationInput, UpdateApplicationStatusInput } from './application.schemas';
 import { APPLICATION_STATUS_LABELS } from './application.constants';
 import {
   sendApplicationStatusUpdatedEmail,
   sendNewApplicationNotificationEmail,
 } from '../../lib/mailgun';
-import { storeFile, StoredFile } from '../../lib/storage';
-import { aiMatchService, isAiMatchingAvailable } from '../ai-matching/ai-match.service';
-import { CandidateProfileModel } from '../candidates/candidate.model';
-import { AiMatchEvaluationModel } from '../ai-matching/ai-match.model';
+import { storeFile } from '../../lib/storage';
+import {
+  aiMatchService,
+  buildJobSnapshot,
+  createHash,
+  isAiMatchingAvailable,
+} from '../ai-matching/ai-match.service';
 import { enqueueAiEvaluations } from '../ai-matching/ai-ranking.service';
 import { extractResumeText } from '../resumes/resume-parser.service';
 import { formatApplication, formatJob } from '../../utils/response-formatters';
@@ -28,23 +38,41 @@ type GetApplicationsForJobOptions = {
   staleOnly?: boolean;
 };
 
-function createHash(value: unknown) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(value ?? ''))
-    .digest('hex');
+// Application columns without the employer's private interest mark (the old model had select: false)
+const { interest: _interest, ...applicationColumns } = getTableColumns(applications);
+
+// Same answer the old CastError handler gave for a malformed id
+function assertId(value: string) {
+  if (!isUuid(value)) throw new AppError('Invalid identifier', 400);
 }
 
-function buildJobSnapshot(job: any) {
-  return {
-    title: job.title,
-    description: job.description,
-    requirements: job.requirements,
-    skills: job.skills || [],
-    location: job.location,
-    employmentType: job.employmentType,
-    department: job.department,
-  };
+function isUniqueViolation(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === '23505' || e?.cause?.code === '23505';
+}
+
+// Application row -> API shape (`_id`, `id`, without interest)
+const applicationJson = (row: ApplicationRow | Omit<ApplicationRow, 'interest'>) =>
+  formatApplication(withId(candidateApplication(row as ApplicationRow)));
+
+async function findJob(jobId: string) {
+  const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  return job ?? null;
+}
+
+async function findApplication(applicationId: string) {
+  const [application] = await db
+    .select(applicationColumns)
+    .from(applications)
+    .where(eq(applications.id, applicationId))
+    .limit(1);
+  return application ?? null;
+}
+
+async function findUserEmail(userId: string | null) {
+  if (!userId) return null;
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  return user?.email ?? null;
 }
 
 function getAiEvaluationFreshness(input: {
@@ -101,7 +129,11 @@ function buildFinalCoverLetterText(input: {
 }
 
 async function assertCandidateProfile(candidateId: string) {
-  const profile = await CandidateProfileModel.exists({ userId: candidateId });
+  const [profile] = await db
+    .select({ id: candidateProfiles.id })
+    .from(candidateProfiles)
+    .where(eq(candidateProfiles.userId, candidateId))
+    .limit(1);
   if (!profile) {
     throw new AppError('Complete your profile before applying', 403);
   }
@@ -118,7 +150,12 @@ export const applicationService = {
     throw new AppError('Authentication required', 401);
   }
 
-  const user = await UserModel.findById(candidateId);
+  assertId(candidateId);
+  const [user] = await db
+    .select({ accountType: users.accountType })
+    .from(users)
+    .where(eq(users.id, candidateId))
+    .limit(1);
 
   if (!user) {
     throw new AppError('User not found', 404);
@@ -130,9 +167,8 @@ export const applicationService = {
 
   await assertCandidateProfile(candidateId);
 
-
-
-  const job = await JobModel.findById(input.jobId);
+  assertId(input.jobId);
+  const job = await findJob(input.jobId);
 
   if (!job) {
     throw new AppError('Job not found', 404);
@@ -155,19 +191,26 @@ export const applicationService = {
     }
   }
   if (job.applicationSettings?.resume === 'REQUIRED' && !resumeFile) {
-    const hasProfileResume = await CandidateProfileModel.exists({
-      userId: candidateId,
-      resumeUrl: { $exists: true, $nin: [null, ''] },
-    });
+    const [hasProfileResume] = await db
+      .select({ id: candidateProfiles.id })
+      .from(candidateProfiles)
+      .where(and(
+        eq(candidateProfiles.userId, candidateId),
+        isNotNull(candidateProfiles.resumeUrl),
+        ne(candidateProfiles.resumeUrl, ''),
+      ))
+      .limit(1);
     if (!hasProfileResume) {
       throw new AppError('A resume is required for this job', 400);
     }
   }
 
-  const existing = await ApplicationModel.findOne({
-    jobId: input.jobId,
-    candidateId,
-  });
+  // Checked first so no file is uploaded for a duplicate; the unique index also guards a race (below)
+  const [existing] = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(and(eq(applications.jobId, input.jobId), eq(applications.candidateId, candidateId)))
+    .limit(1);
 
   if (existing) {
     throw new AppError('You have already applied to this job', 409);
@@ -263,7 +306,9 @@ export const applicationService = {
     extractedText: coverLetterExtractedText,
   });
 
-  const application = await ApplicationModel.create({
+  let application: Omit<ApplicationRow, 'interest'>;
+  try {
+    [application] = await db.insert(applications).values({
     jobId: input.jobId,
     candidateId,
     coverLetter: finalCoverLetter,
@@ -291,19 +336,24 @@ export const applicationService = {
     coverLetterParsingError,
 
     aiMatchStatus: 'NOT_STARTED',
-  });
+  }).returning(applicationColumns) as [Omit<ApplicationRow, 'interest'>];
+  } catch (error) {
+    // Two requests raced past the check above: the unique (job, candidate) index rejects the second
+    if (isUniqueViolation(error)) throw new AppError('You have already applied to this job', 409);
+    throw error;
+  }
 
   // AI scoring runs in the background (never blocks the candidate), and only when a recruiter
   // starts it from Candidates › AI ranking, or on apply if AI_MATCHING_ON_APPLY=true.
   const aiEvaluation = null;
-  if (process.env.AI_MATCHING_ON_APPLY === 'true') enqueueAiEvaluations([application._id.toString()]);
+  if (process.env.AI_MATCHING_ON_APPLY === 'true') enqueueAiEvaluations([application.id]);
 
   try {
-    const employer = await UserModel.findById(job.employerId);
+    const employerEmail = await findUserEmail(job.employerId);
 
-    if (employer?.email) {
+    if (employerEmail) {
       await sendNewApplicationNotificationEmail({
-        to: employer.email,
+        to: employerEmail,
         jobTitle: job.title,
       });
     }
@@ -316,169 +366,56 @@ export const applicationService = {
 
   return {
     application: {
-      ...formatApplication(application),
+      ...applicationJson(application),
       jobId: input.jobId,
-      employerId: job.employerId.toString(),
-      job: formatJob(job),
+      employerId: job.employerId,
+      job: formatJob(withId(publicJob(job))),
     },
     aiEvaluation,
   };
 },
 
-  async createold(
-    candidateId: string,
-    input: CreateApplicationInput,
-    coverLetterFile?: Express.Multer.File
-  ) {
-    const user = await UserModel.findById(candidateId);
-
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-
-    if (user.accountType !== 'TALENT') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    await assertCandidateProfile(candidateId);
-
-
-
-    const job = await JobModel.findById(input.jobId);
-
-    if (!job) {
-      throw new AppError('Job not found', 404);
-    }
-
-    if (job.status !== 'OPEN') {
-      throw new AppError('Job is not open for applications', 400);
-    }
-
-    const existing = await ApplicationModel.findOne({
-      jobId: input.jobId,
-      candidateId,
-    });
-
-    if (existing) {
-      throw new AppError('You have already applied to this job', 409);
-    }
-
-    let coverLetterFileUrl: string | undefined;
-    let coverLetterPublicId: string | undefined;
-    let coverLetterOriginalName: string | undefined;
-    let coverLetterMimeType: string | undefined;
-    let coverLetterSize: number | undefined;
-    let coverLetterExtension: string | undefined;
-    let coverLetterExtractedText: string | undefined;
-    let coverLetterTextExtractedAt: Date | undefined;
-    let coverLetterParsingStatus: 'NOT_PROVIDED' | 'SUCCESS' | 'FAILED' = input.coverLetter
-      ? 'SUCCESS'
-      : 'NOT_PROVIDED';
-    let coverLetterParsingError: string | undefined;
-
-    if (coverLetterFile) {
-      coverLetterOriginalName = sanitizeOriginalName(coverLetterFile.originalname);
-      coverLetterMimeType = coverLetterFile.mimetype;
-      coverLetterSize = coverLetterFile.size;
-      coverLetterExtension = path.extname(coverLetterFile.originalname).toLowerCase();
-
-      try {
-        const uploadedCoverLetter = await storeFile(coverLetterFile, 'cover-letters');
-
-        coverLetterFileUrl = uploadedCoverLetter.secure_url;
-        coverLetterPublicId = uploadedCoverLetter.public_id;
-      } catch (error) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Failed to upload cover letter to cloud storage', 500);
-      }
-
-      try {
-        coverLetterExtractedText = await extractResumeText(coverLetterFile);
-        coverLetterTextExtractedAt = new Date();
-        coverLetterParsingStatus = 'SUCCESS';
-      } catch (error) {
-        coverLetterParsingStatus = input.coverLetter ? 'SUCCESS' : 'FAILED';
-
-        if (error instanceof Error) {
-          coverLetterParsingError = error.message;
-        } else {
-          coverLetterParsingError = 'Cover letter text extraction failed';
-        }
-      }
-    }
-
-    const finalCoverLetter = buildFinalCoverLetterText({
-      plainText: input.coverLetter,
-      extractedText: coverLetterExtractedText,
-    });
-
-    const application = await ApplicationModel.create({
-      jobId: input.jobId,
-      candidateId,
-      coverLetter: finalCoverLetter,
-      status: 'PENDING',
-
-      coverLetterFileUrl,
-      coverLetterPublicId,
-      coverLetterOriginalName,
-      coverLetterMimeType,
-      coverLetterSize,
-      coverLetterExtension,
-      coverLetterTextExtractedAt,
-      coverLetterParsingStatus,
-      coverLetterParsingError,
-
-      aiMatchStatus: 'NOT_STARTED',
-    });
-
-    const aiEvaluation = null;
-    if (process.env.AI_MATCHING_ON_APPLY === 'true') enqueueAiEvaluations([application._id.toString()]);
-
-    try {
-      const employer = await UserModel.findById(job.employerId);
-
-      if (employer?.email) {
-        await sendNewApplicationNotificationEmail({
-          to: employer.email,
-          jobTitle: job.title,
-          //candidateEmail: user.email,
-        });
-      }
-    } catch (error) {
-      console.error('Failed to send new application notification email:', error);
-    }
-
-    return {
-      application: {
-        ...formatApplication(application),
-        jobId: input.jobId,
-        employerId: job.employerId.toString(),
-        job: formatJob(job),
-      },
-      aiEvaluation,
-    };
-  },
-
   async getMyApplications(candidateId: string, page = 1, limit = 10) {
+    assertId(candidateId);
     const skip = (page - 1) * limit;
 
-    const [applications, total] = await Promise.all([
-      ApplicationModel.find({ candidateId })
-        .populate('jobId', 'title description requirements location employmentType department status skills employerId createdAt updatedAt')
-        .sort({ createdAt: -1 })
-        .skip(skip)
+    const [rows, total] = await Promise.all([
+      db
+        .select({
+          application: applicationColumns,
+          // Same job fields the old populate() returned
+          job: {
+            id: jobs.id,
+            title: jobs.title,
+            description: jobs.description,
+            requirements: jobs.requirements,
+            location: jobs.location,
+            employmentType: jobs.employmentType,
+            department: jobs.department,
+            status: jobs.status,
+            skills: jobs.skills,
+            employerId: jobs.employerId,
+            createdAt: jobs.createdAt,
+            updatedAt: jobs.updatedAt,
+          },
+        })
+        .from(applications)
+        .leftJoin(jobs, eq(jobs.id, applications.jobId))
+        .where(eq(applications.candidateId, candidateId))
+        .orderBy(desc(applications.createdAt))
+        .offset(skip)
         .limit(limit),
-      ApplicationModel.countDocuments({ candidateId }),
+      db.$count(applications, eq(applications.candidateId, candidateId)),
     ]);
 
-    const formattedApplications = applications.map((application: any) => {
-      const formattedApplication = formatApplication(application);
-      const job = formatJob(application.jobId);
+    const formattedApplications = rows.map((row) => {
+      const formattedApplication = applicationJson(row.application);
+      const job = row.job ? formatJob(withId(row.job)) : null;
 
       return {
         ...formattedApplication,
         job,
-        employerId: job?.employerId ?? formattedApplication?.employerId,
+        employerId: job?.employerId,
       };
     });
 
@@ -502,82 +439,103 @@ export const applicationService = {
     const limit = options.limit ?? 10;
     const sortBy = options.sortBy ?? 'newest';
 
-    const job = await JobModel.findById(jobId);
+    assertId(jobId);
+    const job = await findJob(jobId);
 
     if (!job) {
       throw new AppError('Job not found', 404);
     }
 
-    if (job.employerId.toString() !== employerId) {
+    if (job.employerId !== employerId) {
       throw new AppError('Forbidden', 403);
     }
 
     const skip = (page - 1) * limit;
 
-    const applicationFilter: any = { jobId };
+    const conditions: SQL[] = [eq(applications.jobId, jobId)];
 
     if (options.aiMatchStatus) {
-      applicationFilter.aiMatchStatus = options.aiMatchStatus;
+      conditions.push(eq(applications.aiMatchStatus, options.aiMatchStatus as ApplicationRow['aiMatchStatus']));
     }
 
     if (options.recommendation) {
-      applicationFilter.aiRecommendation = options.recommendation;
+      conditions.push(
+        eq(applications.aiRecommendation, options.recommendation as NonNullable<ApplicationRow['aiRecommendation']>)
+      );
     }
 
-    let sort: any = { createdAt: -1 };
+    const applicationFilter = and(...conditions);
+
+    // MongoDB sorted missing scores lowest: last when descending, first when ascending
+    let sort: SQL[] = [desc(applications.createdAt)];
 
     if (sortBy === 'oldest') {
-      sort = { createdAt: 1 };
+      sort = [asc(applications.createdAt)];
     }
 
     if (sortBy === 'aiScore') {
-      sort = { aiOverallScore: -1, createdAt: -1 };
+      sort = [sql`${applications.aiOverallScore} desc nulls last`, desc(applications.createdAt)];
     }
 
     if (sortBy === 'aiScoreLow') {
-      sort = { aiOverallScore: 1, createdAt: -1 };
+      sort = [sql`${applications.aiOverallScore} asc nulls first`, desc(applications.createdAt)];
     }
 
     const [applicationsRaw, totalRaw] = await Promise.all([
-      ApplicationModel.find(applicationFilter)
-        .populate('candidateId', 'email accountType profile.firstName profile.lastName')
-        .sort(sort)
-        .lean(),
-      ApplicationModel.countDocuments(applicationFilter),
+      db
+        .select({
+          application: applicationColumns,
+          // Same user fields the old populate() returned
+          user: {
+            id: users.id,
+            email: users.email,
+            accountType: users.accountType,
+            firstName: users.firstName,
+            lastName: users.lastName,
+          },
+        })
+        .from(applications)
+        .leftJoin(users, eq(users.id, applications.candidateId))
+        .where(applicationFilter)
+        .orderBy(...sort),
+      db.$count(applications, applicationFilter),
     ]);
 
-    const candidateUserIds = applicationsRaw.map((application: any) => {
-      const candidate = application.candidateId;
-      return typeof candidate === 'object' ? candidate._id?.toString() : candidate?.toString();
-    });
+    const candidateUserIds = applicationsRaw
+      .map((row) => row.user?.id)
+      .filter((id): id is string => Boolean(id));
 
-    const applicationIds = applicationsRaw.map((application: any) => application._id);
+    const applicationIds = applicationsRaw.map((row) => row.application.id);
 
-    const [candidateProfiles, aiEvaluations] = await Promise.all([
-      CandidateProfileModel.find({
-        userId: { $in: candidateUserIds },
-      }).lean(),
-
-      AiMatchEvaluationModel.find({
-        applicationId: { $in: applicationIds },
-      }).lean(),
+    const [profiles, aiEvaluations] = await Promise.all([
+      candidateUserIds.length
+        ? db.select().from(candidateProfiles).where(inArray(candidateProfiles.userId, candidateUserIds))
+        : Promise.resolve([]),
+      applicationIds.length
+        ? db.select().from(aiMatchEvaluations).where(inArray(aiMatchEvaluations.applicationId, applicationIds))
+        : Promise.resolve([]),
     ]);
 
-    const profileByUserId = new Map(
-      candidateProfiles.map((profile: any) => [profile.userId.toString(), profile])
-    );
+    const profileByUserId = new Map(profiles.map((profile) => [profile.userId, profile]));
 
     const evaluationByApplicationId = new Map(
-      aiEvaluations.map((evaluation: any) => [evaluation.applicationId.toString(), evaluation])
+      aiEvaluations.map((evaluation) => [evaluation.applicationId, evaluation])
     );
 
-    let enrichedApplications = applicationsRaw.map((application: any) => {
-      const candidate = application.candidateId;
-      const candidateUserId =
-        typeof candidate === 'object' ? candidate._id?.toString() : candidate?.toString();
+    let enrichedApplications = applicationsRaw.map(({ application, user }) => {
+      // Populated candidate in the old shape ({ _id, email, accountType, profile })
+      const candidate = user
+        ? {
+            _id: user.id,
+            id: user.id,
+            email: user.email,
+            accountType: user.accountType,
+            profile: { firstName: user.firstName, lastName: user.lastName },
+          }
+        : null;
 
-      const profile = profileByUserId.get(candidateUserId);
-      const aiEvaluation = evaluationByApplicationId.get(application._id.toString());
+      const profile = user ? profileByUserId.get(user.id) : undefined;
+      const aiEvaluation = evaluationByApplicationId.get(application.id);
 
       const aiFreshness = aiEvaluation
         ? getAiEvaluationFreshness({
@@ -589,8 +547,8 @@ export const applicationService = {
         : null;
 
       return {
-        ...formatApplication(application),
-        employerId: job.employerId.toString(),
+        ...applicationJson(application),
+        employerId: job.employerId,
 
         candidate: {
           user: candidate,
@@ -672,7 +630,7 @@ export const applicationService = {
 
     const paginatedApplications = enrichedApplications.slice(skip, skip + limit);
 
-    const formattedJob = formatJob(job);
+    const formattedJob = formatJob(withId(publicJob(job)));
 
     return {
       job: formattedJob,
@@ -703,30 +661,27 @@ export const applicationService = {
   },
 
   async retryAiMatch(employerId: string, applicationId: string) {
-    const application = await ApplicationModel.findById(applicationId);
+    assertId(applicationId);
+    const application = await findApplication(applicationId);
 
     if (!application) {
       throw new AppError('Application not found', 404);
     }
 
-    const job = await JobModel.findById(application.jobId);
+    const job = await findJob(application.jobId);
 
     if (!job) {
       throw new AppError('Job not found', 404);
     }
 
-    if (job.employerId.toString() !== employerId) {
+    if (job.employerId !== employerId) {
       throw new AppError('Forbidden', 403);
     }
 
-    await ApplicationModel.findByIdAndUpdate(applicationId, {
-      $set: {
-        aiMatchStatus: 'PENDING',
-      },
-      $unset: {
-        aiError: '',
-      },
-    });
+    await db
+      .update(applications)
+      .set({ aiMatchStatus: 'PENDING', aiError: null })
+      .where(eq(applications.id, applicationId));
 
     if (!isAiMatchingAvailable()) {
       throw new AppError('AI matching is disabled. Use the skill match on the employer dashboard instead.', 400);
@@ -734,11 +689,11 @@ export const applicationService = {
 
     const aiEvaluation = await aiMatchService.evaluateApplication(applicationId);
 
-    const updatedApplication = await ApplicationModel.findById(applicationId);
+    const updatedApplication = await findApplication(applicationId);
 
     return {
       message: 'AI match evaluation completed successfully.',
-      application: formatApplication(updatedApplication),
+      application: updatedApplication ? applicationJson(updatedApplication) : null,
       aiEvaluation,
     };
   },
@@ -748,31 +703,35 @@ export const applicationService = {
     applicationId: string,
     input: UpdateApplicationStatusInput
   ) {
-    const application = await ApplicationModel.findById(applicationId);
+    assertId(applicationId);
+    const application = await findApplication(applicationId);
 
     if (!application) {
       throw new AppError('Application not found', 404);
     }
 
-    const job = await JobModel.findById(application.jobId);
+    const job = await findJob(application.jobId);
 
     if (!job) {
       throw new AppError('Job not found', 404);
     }
 
-    if (job.employerId.toString() !== employerId) {
+    if (job.employerId !== employerId) {
       throw new AppError('Forbidden', 403);
     }
 
-    application.status = input.status;
-    await application.save();
+    const [updated] = await db
+      .update(applications)
+      .set({ status: input.status })
+      .where(eq(applications.id, applicationId))
+      .returning(applicationColumns);
 
     try {
-      const candidate = await UserModel.findById(application.candidateId);
+      const candidateEmail = await findUserEmail(application.candidateId);
 
-      if (candidate?.email) {
+      if (candidateEmail) {
         await sendApplicationStatusUpdatedEmail({
-          to: candidate.email,
+          to: candidateEmail,
           jobTitle: job.title,
           // Readable stage name (e.g. "Interviewing") instead of the internal code
           status: APPLICATION_STATUS_LABELS[input.status] ?? input.status,
@@ -782,6 +741,7 @@ export const applicationService = {
       console.error('Failed to send application status update email:', error);
     }
 
-    return { application };
+    // Same document the old code returned (with `_id`, without the private interest mark)
+    return { application: withId(updated ?? { ...application, status: input.status }) };
   },
 };

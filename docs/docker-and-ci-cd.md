@@ -12,7 +12,7 @@ How to run the whole platform with Docker, and how the GitHub Actions pipelines 
 
 | Service | Image | Port | Notes |
 |---|---|---|---|
-| `mongo` | `mongo:7` | 27017 | Local database, data kept in the `mongo-data` volume |
+| `postgres` | `postgres:17-alpine` | 5433 on the host (5432 inside) | Local database (user, password and database `trimerge`), data kept in the `postgres-data` volume |
 | `api` | `apps/api/Dockerfile` | 4000 | Express API, health check on `/health` |
 | `web` | `apps/web/Dockerfile` | 3000 (`WEB_PORT`) | Next.js standalone server |
 
@@ -28,7 +28,7 @@ docker compose up --build
 - Port 3000 taken? `WEB_PORT=3100 docker compose up --build`
 - Stop: `docker compose down` (add `-v` to also delete the local database)
 
-Compose overrides `MONGODB_URI` and `CORS_ORIGIN` so the stack always uses the local MongoDB. **Never point it at the production database.**
+Compose overrides `DATABASE_URL` and `CORS_ORIGIN` so the stack always uses the local PostgreSQL. The API applies the SQL migrations (`apps/api/drizzle`) at startup. **Never point it at the production database.**
 
 ### Images
 
@@ -72,7 +72,7 @@ Runs on every push to `main`, `dev`, `feat/**`, `fix/**` and on pull requests to
 
 | Job | Steps |
 |---|---|
-| API | `npm ci`, `npm test` (in-memory MongoDB, placeholder env), `npm run build` |
+| API | `npm ci`, `npm test` (in-memory PostgreSQL with PGlite, placeholder env), `npm run build` |
 | Web | `npm ci`, `npm run lint` (non-blocking), `tsc --noEmit`, `npm run build` |
 | Docker | Builds both images (not pushed), after the two jobs above pass |
 

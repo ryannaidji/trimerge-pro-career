@@ -1,9 +1,9 @@
+import { aliasedTable, and, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { applications, bookmarks, candidateProfiles, jobs, users, type ApplicationRow, type UserRow } from '../../db/schema';
+import { publicJob, toUser } from '../../db/mappers';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { ApplicationModel } from '../applications/application.model';
-import { JobModel } from '../jobs/job.model';
-import { BookmarkModel } from '../bookmarks/bookmark.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
+import { assertId, pageParams } from '../jobs/job.service';
 import { EmployerApplicantsQueryInput } from './dashboard.schemas';
 import { formatApplication, formatJob } from '../../utils/response-formatters';
 
@@ -75,173 +75,179 @@ export function calculateSkillScore(jobSkills: string[], candidateSkills: string
   };
 }
 
+const COUNTED_STATUSES = ['PENDING', 'REVIEWED', 'SHORTLISTED', 'REJECTED', 'HIRED'] as const;
+
+// count(*) of the applications with this status
+const statusCount = (status: ApplicationRow['status']) =>
+  sql<number>`count(*) FILTER (WHERE ${applications.status} = ${status})`.mapWith(Number);
+
+// Totals per application status, in one grouped query
+function applicationCounts(where: SQL, employerJobsOnly: boolean) {
+  const query = db
+    .select({
+      totalApplications: count(),
+      pendingApplications: statusCount(COUNTED_STATUSES[0]),
+      reviewedApplications: statusCount(COUNTED_STATUSES[1]),
+      shortlistedApplications: statusCount(COUNTED_STATUSES[2]),
+      rejectedApplications: statusCount(COUNTED_STATUSES[3]),
+      hiredApplications: statusCount(COUNTED_STATUSES[4]),
+    })
+    .from(applications);
+  return (employerJobsOnly ? query.innerJoin(jobs, eq(jobs.id, applications.jobId)) : query)
+    .where(where)
+    .then(([row]) => ({
+      totalApplications: row?.totalApplications ?? 0,
+      pendingApplications: row?.pendingApplications ?? 0,
+      reviewedApplications: row?.reviewedApplications ?? 0,
+      shortlistedApplications: row?.shortlistedApplications ?? 0,
+      rejectedApplications: row?.rejectedApplications ?? 0,
+      hiredApplications: row?.hiredApplications ?? 0,
+    }));
+}
+
+async function requireAccount(userId: string, accountType: UserRow['accountType']) {
+  assertId(userId);
+  const [user] = await db.select({ accountType: users.accountType }).from(users).where(eq(users.id, userId)).limit(1);
+
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  if (user.accountType !== accountType) {
+    throw new AppError('Forbidden', 403);
+  }
+}
+
+// The job fields the dashboards always showed with an application
+const jobSummary = {
+  id: jobs.id,
+  title: jobs.title,
+  location: jobs.location,
+  employmentType: jobs.employmentType,
+  status: jobs.status,
+};
+
+const candidateUser = aliasedTable(users, 'candidate_user');
+
+// The candidate fields the dashboards always showed: id, email and profile
+const candidateSummary = {
+  id: candidateUser.id,
+  email: candidateUser.email,
+  firstName: candidateUser.firstName,
+  lastName: candidateUser.lastName,
+  phone: candidateUser.phone,
+  companyName: candidateUser.companyName,
+  avatarUrl: candidateUser.avatarUrl,
+};
+
+type CandidateSummaryRow = { id: string; email: string } & Pick<
+  UserRow,
+  'firstName' | 'lastName' | 'phone' | 'companyName' | 'avatarUrl'
+>;
+
+function formatCandidate(row: CandidateSummaryRow | null) {
+  if (!row) return null;
+  const { profile } = toUser(row as UserRow);
+  return { _id: row.id, id: row.id, email: row.email, profile };
+}
+
+// Application without the employer's private mark and the extracted resume text
+function applicationFields(row: ApplicationRow) {
+  const { interest: _interest, resumeText: _resumeText, ...rest } = row;
+  return rest;
+}
+
+// Recent applications to the employer's jobs, with the job and the candidate
+function employerApplications(where: SQL) {
+  return db
+    .select({ application: applications, job: jobSummary, candidate: candidateSummary })
+    .from(applications)
+    .innerJoin(jobs, eq(jobs.id, applications.jobId))
+    .leftJoin(candidateUser, eq(candidateUser.id, applications.candidateId))
+    .where(where)
+    .orderBy(desc(applications.createdAt), desc(applications.id));
+}
+
 export const dashboardService = {
   async getCandidateSummary(userId: string) {
-    const user = await UserModel.findById(userId);
+    await requireAccount(userId, 'TALENT');
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-
-    if (user.accountType !== 'TALENT') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    const [
-      totalApplications,
-      pendingApplications,
-      reviewedApplications,
-      shortlistedApplications,
-      rejectedApplications,
-      hiredApplications,
-      totalBookmarks,
-      recentApplications,
-    ] = await Promise.all([
-      ApplicationModel.countDocuments({ candidateId: userId }),
-      ApplicationModel.countDocuments({ candidateId: userId, status: 'PENDING' }),
-      ApplicationModel.countDocuments({ candidateId: userId, status: 'REVIEWED' }),
-      ApplicationModel.countDocuments({ candidateId: userId, status: 'SHORTLISTED' }),
-      ApplicationModel.countDocuments({ candidateId: userId, status: 'REJECTED' }),
-      ApplicationModel.countDocuments({ candidateId: userId, status: 'HIRED' }),
-      BookmarkModel.countDocuments({ candidateId: userId }),
-      ApplicationModel.find({ candidateId: userId })
-        .populate('jobId', 'title location employmentType status')
-        .sort({ createdAt: -1 })
+    const [counts, totalBookmarks, recentApplications] = await Promise.all([
+      applicationCounts(eq(applications.candidateId, userId), false),
+      db.$count(bookmarks, eq(bookmarks.candidateId, userId)),
+      db
+        .select({ application: applications, job: jobSummary })
+        .from(applications)
+        .leftJoin(jobs, eq(jobs.id, applications.jobId))
+        .where(eq(applications.candidateId, userId))
+        .orderBy(desc(applications.createdAt), desc(applications.id))
         .limit(5),
     ]);
 
     return {
       summary: {
-        totalApplications,
-        pendingApplications,
-        reviewedApplications,
-        shortlistedApplications,
-        rejectedApplications,
-        hiredApplications,
+        ...counts,
         totalBookmarks,
       },
-      recentApplications: recentApplications.map((application: any) => ({
-        ...formatApplication(application),
-        job: formatJob(application.jobId),
+      recentApplications: recentApplications.map(({ application, job }) => ({
+        ...formatApplication(applicationFields(application)),
+        job: formatJob(job),
       })),
     };
   },
 
   async getEmployerSummary(userId: string) {
-    const user = await UserModel.findById(userId);
+    await requireAccount(userId, 'EMPLOYER');
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
+    const byStatus = (status: 'OPEN' | 'CLOSED' | 'DRAFT') =>
+      sql<number>`count(*) FILTER (WHERE ${jobs.status} = ${status})`.mapWith(Number);
+    const ownJobs = eq(jobs.employerId, userId);
 
-    if (user.accountType !== 'EMPLOYER') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    const jobs = await JobModel.find({ employerId: userId }).select('_id status');
-    const jobIds = jobs.map((job) => job._id);
-
-    const totalJobs = jobs.length;
-    const openJobs = jobs.filter((job) => job.status === 'OPEN').length;
-    const closedJobs = jobs.filter((job) => job.status === 'CLOSED').length;
-    const draftJobs = jobs.filter((job) => job.status === 'DRAFT').length;
-
-    const [
-      totalApplications,
-      pendingApplications,
-      reviewedApplications,
-      shortlistedApplications,
-      rejectedApplications,
-      hiredApplications,
-      recentApplications,
-    ] = await Promise.all([
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds } }) : 0,
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds }, status: 'PENDING' }) : 0,
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds }, status: 'REVIEWED' }) : 0,
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds }, status: 'SHORTLISTED' }) : 0,
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds }, status: 'REJECTED' }) : 0,
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds }, status: 'HIRED' }) : 0,
-      jobIds.length
-        ? ApplicationModel.find({ jobId: { $in: jobIds } })
-            .populate('jobId', 'title location employmentType status')
-            .populate('candidateId', 'email profile')
-            .sort({ createdAt: -1 })
-            .limit(5)
-        : [],
+    const [[jobCounts], counts, recentApplications] = await Promise.all([
+      db
+        .select({ totalJobs: count(), openJobs: byStatus('OPEN'), closedJobs: byStatus('CLOSED'), draftJobs: byStatus('DRAFT') })
+        .from(jobs)
+        .where(ownJobs),
+      applicationCounts(ownJobs, true),
+      employerApplications(ownJobs).limit(5),
     ]);
 
     return {
       summary: {
-        totalJobs,
-        openJobs,
-        closedJobs,
-        draftJobs,
-        totalApplications,
-        pendingApplications,
-        reviewedApplications,
-        shortlistedApplications,
-        rejectedApplications,
-        hiredApplications,
+        totalJobs: jobCounts?.totalJobs ?? 0,
+        openJobs: jobCounts?.openJobs ?? 0,
+        closedJobs: jobCounts?.closedJobs ?? 0,
+        draftJobs: jobCounts?.draftJobs ?? 0,
+        ...counts,
       },
-      recentApplications: recentApplications.map((application: any) => ({
-        ...formatApplication(application),
-        job: formatJob(application.jobId),
+      recentApplications: recentApplications.map(({ application, job }) => ({
+        ...formatApplication(applicationFields(application)),
+        job: formatJob(job),
       })),
     };
   },
 
   async getEmployerRecentApplications(userId: string) {
-    const user = await UserModel.findById(userId);
+    await requireAccount(userId, 'EMPLOYER');
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-
-    if (user.accountType !== 'EMPLOYER') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    const jobs = await JobModel.find({ employerId: userId }).select('_id');
-    const jobIds = jobs.map((job) => job._id);
-
-    if (jobIds.length === 0) {
-      return {
-        recentApplications: [],
-      };
-    }
-
-    const recentApplications = await ApplicationModel.find({
-      jobId: { $in: jobIds },
-    })
-      .populate('jobId', 'title location employmentType status')
-      .populate('candidateId', 'email profile')
-      .sort({ createdAt: -1 })
-      .limit(10);
+    const recentApplications = await employerApplications(eq(jobs.employerId, userId)).limit(10);
 
     return {
-      recentApplications: recentApplications.map((application: any) => ({
-        ...formatApplication(application),
-        job: formatJob(application.jobId),
+      recentApplications: recentApplications.map(({ application, job }) => ({
+        ...formatApplication(applicationFields(application)),
+        job: formatJob(job),
       })),
     };
   },
 
   async getEmployerApplicants(userId: string, query: EmployerApplicantsQueryInput) {
-    const user = await UserModel.findById(userId);
+    await requireAccount(userId, 'EMPLOYER');
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
+    const { status, jobId } = query;
+    const { page, limit, offset } = pageParams(query.page, query.limit, 10);
 
-    if (user.accountType !== 'EMPLOYER') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    const { status, jobId, page, limit } = query;
-    const skip = (page - 1) * limit;
-
-    const employerJobs = await JobModel.find({ employerId: userId }).select('_id');
-    const employerJobIds = employerJobs.map((job) => job._id.toString());
+    const employerJobs = await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.employerId, userId));
+    const employerJobIds = employerJobs.map((job) => job.id);
 
     if (employerJobIds.length === 0) {
       return {
@@ -259,36 +265,25 @@ export const dashboardService = {
       throw new AppError('Forbidden', 403);
     }
 
-    const filter: any = {
-      jobId: { $in: employerJobIds },
-    };
+    const conditions: SQL[] = [eq(jobs.employerId, userId)];
+    if (status) conditions.push(eq(applications.status, String(status) as ApplicationRow['status']));
+    if (jobId) conditions.push(eq(applications.jobId, jobId));
+    const where = and(...conditions)!;
 
-    if (status) {
-      filter.status = status;
-    }
-
-    if (jobId) {
-      filter.jobId = jobId;
-    }
-
-    const [applications, total] = await Promise.all([
-      ApplicationModel.find(filter)
-        .populate('jobId', 'title location employmentType status')
-        .populate('candidateId', 'email profile')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-      ApplicationModel.countDocuments(filter),
+    const [rows, [totalRow]] = await Promise.all([
+      employerApplications(where).offset(offset).limit(limit),
+      db.select({ total: count() }).from(applications).innerJoin(jobs, eq(jobs.id, applications.jobId)).where(where),
     ]);
+    const total = totalRow?.total ?? 0;
 
-    const applicants = applications.map((application: any) => ({
-      applicationId: application._id.toString(),
+    const applicants = rows.map(({ application, job, candidate }) => ({
+      applicationId: application.id,
       status: application.status,
       coverLetter: application.coverLetter,
       createdAt: application.createdAt,
       updatedAt: application.updatedAt,
-      job: formatJob(application.jobId),
-      candidate: application.candidateId,
+      job: formatJob(job),
+      candidate: formatCandidate(candidate),
     }));
 
     return {
@@ -303,48 +298,48 @@ export const dashboardService = {
   },
 
   async getEmployerCandidateMatches(userId: string, jobId: string) {
-    const user = await UserModel.findById(userId);
+    await requireAccount(userId, 'EMPLOYER');
 
-    if (!user) {
-      throw new AppError('User not found', 404);
-    }
-
-    if (user.accountType !== 'EMPLOYER') {
-      throw new AppError('Forbidden', 403);
-    }
-
-    const job = await JobModel.findById(jobId);
+    assertId(jobId);
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
 
     if (!job) {
       throw new AppError('Job not found', 404);
     }
 
-    if (job.employerId.toString() !== userId) {
+    if (job.employerId !== userId) {
       throw new AppError('Forbidden', 403);
     }
 
-    // Same privacy rules as talent search (#41, #60): only candidates who chose to be visible to
+    // Same privacy rules as talent search (#41, #60): only active candidates who chose to be visible to
     // employers, and only the data needed to shortlist (no email, phone or resume text).
-    const candidateProfiles = await CandidateProfileModel.find({ searchable: { $ne: false } })
-      .select('userId skills jobTitleOrDesiredRole headline location yearsOfExperience professionalSummary bio')
-      .populate('userId', '_id profile accountType status')
-      .sort({ updatedAt: -1 });
+    const candidateRows = await db
+      .select({
+        userId: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        skills: candidateProfiles.skills,
+        jobTitleOrDesiredRole: candidateProfiles.jobTitleOrDesiredRole,
+        headline: candidateProfiles.headline,
+        location: candidateProfiles.location,
+        yearsOfExperience: candidateProfiles.yearsOfExperience,
+        professionalSummary: candidateProfiles.professionalSummary,
+        bio: candidateProfiles.bio,
+      })
+      .from(candidateProfiles)
+      .innerJoin(users, eq(users.id, candidateProfiles.userId))
+      .where(and(eq(candidateProfiles.searchable, true), eq(users.accountType, 'TALENT'), eq(users.status, 'ACTIVE')))
+      .orderBy(desc(candidateProfiles.updatedAt));
 
     const jobSkills = uniqueNormalizedSkills(job.skills || []);
     const jobText = [job.title, job.description, job.requirements, job.location].filter(Boolean).join(' ');
 
-    const matches = candidateProfiles
-      .map((profile: any) => {
-        const userDoc = profile.userId;
-
-        if (!userDoc || userDoc.accountType !== 'TALENT' || (userDoc.status && userDoc.status !== 'ACTIVE')) {
-          return null;
-        }
-
+    const matches = candidateRows
+      .map((profile) => {
         const candidateSkills = uniqueNormalizedSkills(profile.skills || []);
         const { skillScore, matchedSkills, missingSkills } = calculateSkillScore(jobSkills, candidateSkills);
 
-        const titleScore = getTitleMatchScore(job.title, profile.jobTitleOrDesiredRole || profile.headline);
+        const titleScore = getTitleMatchScore(job.title, profile.jobTitleOrDesiredRole || profile.headline || undefined);
         const textScore = getTextMatchScore(
           jobText,
           [profile.professionalSummary, profile.bio, profile.jobTitleOrDesiredRole, profile.headline]
@@ -356,8 +351,8 @@ export const dashboardService = {
 
         return {
           candidate: {
-            id: userDoc._id,
-            name: [userDoc.profile?.firstName, userDoc.profile?.lastName].filter(Boolean).join(' '),
+            id: profile.userId,
+            name: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
           },
           candidateProfile: {
             jobTitleOrDesiredRole: profile.jobTitleOrDesiredRole,
@@ -371,11 +366,10 @@ export const dashboardService = {
           missingSkills,
         };
       })
-      .filter(Boolean)
-      .sort((a: any, b: any) => b.matchScore - a.matchScore);
+      .sort((a, b) => b.matchScore - a.matchScore);
 
     return {
-      job: formatJob(job),
+      job: formatJob(publicJob(job)),
       totalMatches: matches.length,
       matches,
     };

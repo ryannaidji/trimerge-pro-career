@@ -1,7 +1,9 @@
 import path from 'path';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { EmployerProfileModel } from '../employers/employer.model';
+import { eq } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { employerProfiles } from '../../db/schema';
+import { findUserById } from '../users/user.queries';
 import { storeFile, StoredFile } from '../../lib/storage';
 
 function sanitizeOriginalName(filename: string) {
@@ -13,7 +15,7 @@ function sanitizeOriginalName(filename: string) {
 
 export const settingsLogoService = {
   async uploadCompanyLogo(userId: string, file: Express.Multer.File) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
@@ -31,7 +33,11 @@ export const settingsLogoService = {
       throw new AppError('Uploaded file is empty or invalid', 400);
     }
 
-    const profile = await EmployerProfileModel.findOne({ userId });
+    const [profile] = await db
+      .select({ id: employerProfiles.id })
+      .from(employerProfiles)
+      .where(eq(employerProfiles.userId, user.id))
+      .limit(1);
 
     if (!profile) {
       throw new AppError('Employer profile not found', 404);
@@ -46,8 +52,7 @@ export const settingsLogoService = {
       throw new AppError('Failed to upload company logo to cloud storage', 500);
     }
 
-    profile.logoUrl = uploadedFile.secure_url;
-    await profile.save();
+    await db.update(employerProfiles).set({ logoUrl: uploadedFile.secure_url }).where(eq(employerProfiles.id, profile.id));
 
     return {
       message: 'Company logo uploaded successfully.',
