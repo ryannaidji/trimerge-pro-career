@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Admin dashboard on phones: wide tables scroll inside their card instead of widening the page.
+- Profile page on phones: the form and the resume file field shrink to the screen width (with the new typeface the page was wider than narrow phones and failed the CI mobile checks).
 
 ### Added
 - AI ranking of a job's applicants (Gerri request #2, "top 5-10 resumes with AI"): new **Candidates › AI ranking** tab with Top 5 / 10 / 20 / 50, advisory % match, recruiter summary, required skills met / missing, progress counts and a "Score applicants" button; "Sort by: AI match" and a score badge in Manage candidates; an "AI match" box on the candidate page. API `GET` / `POST /api/v1/applications/employer/ai-ranking`. See `docs/ai.md`.
