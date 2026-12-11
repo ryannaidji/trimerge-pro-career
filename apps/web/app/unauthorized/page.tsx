@@ -48,7 +48,7 @@ function Page() {
                 </div>
                 <span style={{ display: 'flex', width: '100%', justifyContent: 'space-between', paddingRight: '9rem' }}>
                     <button style={{
-                        backgroundColor: '#1e3a8a',
+                        backgroundColor: '#102b63',
                         color: 'white',
                         width: '45%',
                         padding: '0.75rem 1.5rem',
@@ -62,7 +62,7 @@ function Page() {
                         Return to Dashboard
                     </button>
                     <button style={{
-                        backgroundColor: '#1e3a8a',
+                        backgroundColor: '#102b63',
                         color: 'white',
                         width: '45%',
                         padding: '0.75rem 1.5rem',

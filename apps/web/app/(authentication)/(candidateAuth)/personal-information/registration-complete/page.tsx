@@ -26,7 +26,7 @@ function Page() {
             )}
         >
             <div style={{ display: 'grid', gap: '1rem', textAlign: 'center' }}>
-                <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(29,78,216,0.12), rgba(245,166,35,0.12))' }}>
+                <div style={{ display: 'grid', placeItems: 'center', width: '5rem', height: '5rem', borderRadius: '28px', marginInline: 'auto', background: 'linear-gradient(135deg, rgba(27, 63, 139,0.12), rgba(245,166,35,0.12))' }}>
                     <BadgeCheck size={30} color="var(--tp-primary)" />
                 </div>
                 <div>

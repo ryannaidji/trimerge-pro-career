@@ -73,7 +73,7 @@ export default function TermsOfUsePage() {
           paddingBottom: "4rem",
           paddingInline: "1.5rem",
           background:
-            "linear-gradient(to bottom right,#07172e,#2563eb)",
+            "linear-gradient(to bottom right,#0b1f44,#1b3f8b)",
         }}
       >
         <div
@@ -149,7 +149,7 @@ export default function TermsOfUsePage() {
               {
                 label: "Lawful Use",
                 value: "Required",
-                color: "#2563eb",
+                color: "#1b3f8b",
               },
               {
                 label: "User Responsibility",
@@ -218,7 +218,7 @@ export default function TermsOfUsePage() {
               style={{
                 padding: ".75rem",
                 borderRadius: ".75rem",
-                background: "#2563eb",
+                background: "#1b3f8b",
               }}
             >
               <FileCheck color="white" />
@@ -270,7 +270,7 @@ export default function TermsOfUsePage() {
                     borderRadius: ".75rem",
                   }}
                 >
-                  <section.icon color="#2563eb" />
+                  <section.icon color="#1b3f8b" />
                 </div>
 
                 <h3 className="text-xl font-bold">
@@ -289,7 +289,7 @@ export default function TermsOfUsePage() {
                         width: 7,
                         height: 7,
                         borderRadius: 999,
-                        background: "#2563eb",
+                        background: "#1b3f8b",
                         marginTop: 8,
                       }}
                     />
@@ -319,7 +319,7 @@ export default function TermsOfUsePage() {
         >
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <AlertTriangle color="#2563eb" />
+              <AlertTriangle color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Disclaimer of Warranties
               </h3>
@@ -336,7 +336,7 @@ export default function TermsOfUsePage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Scale color="#2563eb" />
+              <Scale color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Limitation of Liability
               </h3>
@@ -362,7 +362,7 @@ export default function TermsOfUsePage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <ShieldCheck color="#2563eb" />
+              <ShieldCheck color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Indemnification
               </h3>
@@ -380,7 +380,7 @@ export default function TermsOfUsePage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Ban color="#2563eb" />
+              <Ban color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Termination
               </h3>
@@ -395,7 +395,7 @@ export default function TermsOfUsePage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <Gavel color="#2563eb" />
+              <Gavel color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Governing Law
               </h3>
@@ -410,7 +410,7 @@ export default function TermsOfUsePage() {
 
           <div>
             <div className="flex items-center gap-3 mb-3">
-              <RefreshCw color="#2563eb" />
+              <RefreshCw color="#1b3f8b" />
               <h3 className="text-2xl font-bold">
                 Changes to These Terms
               </h3>
@@ -438,7 +438,7 @@ export default function TermsOfUsePage() {
             maxWidth: "70rem",
             margin: "0 auto",
             background:
-              "linear-gradient(to right,#2563eb,#4338ca)",
+              "linear-gradient(to right,#1b3f8b,#4338ca)",
             borderRadius: "24px",
             padding: "3rem",
             textAlign: "center",
@@ -498,7 +498,7 @@ export default function TermsOfUsePage() {
               gap: ".5rem",
               marginTop: "2rem",
               background: "#fff",
-              color: "#2563eb",
+              color: "#1b3f8b",
               padding: "1rem 2rem",
               borderRadius: "12px",
               fontWeight: 700,

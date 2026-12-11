@@ -1,9 +1,12 @@
 # TriMerge Pro Career
 
 **Author:** Ryan Naidji
-**Last updated:** 2026-10-28
+**Last updated:** 2026-12-10
 
-Monorepo for the TriMerge Pro Career platform: a job board connecting candidates and recruiters.
+Monorepo for TriMerge Pro Career, the careers site of TriMerge Consulting Group. It serves TriMerge only:
+the TriMerge HR team posts TriMerge openings, people apply directly on the site, and TriMerge recruiters
+(invited accounts) review every application together, instead of working only from Indeed, LinkedIn and email.
+Look and layout: see `docs/brand-redesign.md`.
 
 ## Structure
 

@@ -1,5 +1,5 @@
 "use client";
-// Job-post wizard: one question per screen, following the Indeed-style flow
+// Job-post wizard: one question per screen, guided flow
 // requested by TriMerge, plus a U.S. citizenship requirement and screening questions.
 // Flow: Start → Title → Location type → Location → Hires → Timeframe → Job type → Pay
 //       → Benefits → Description → Screening → Review (settings + preview) → Confirm.
@@ -182,13 +182,13 @@ const locationString = (f: Form) => {
 
 const card: React.CSSProperties = { background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' };
 const h2: React.CSSProperties = { margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' };
-const sub: React.CSSProperties = { margin: '0 0 1.5rem', color: '#64748b', fontSize: '0.92rem' };
-const lbl: React.CSSProperties = { display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' };
+const sub: React.CSSProperties = { margin: '0 0 1.5rem', color: '#5b6475', fontSize: '0.92rem' };
+const lbl: React.CSSProperties = { display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' };
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.35)', fontSize: '1rem', fontFamily: 'inherit', background: 'white' };
-const primaryBtn: React.CSSProperties = { padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: 'pointer' };
+const primaryBtn: React.CSSProperties = { padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: 'pointer' };
 const ghostBtn: React.CSSProperties = { padding: '0.7rem 1.35rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.35)', background: 'transparent', color: '#475569', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer' };
 
-/** A radio rendered as a large selectable card (one per line, Indeed style). */
+/** A radio rendered as a large selectable card (one per line). */
 function ChoiceList<T extends string>({ name, options, value, onChange }: {
   name: string;
   options: readonly { value: T; label: string; hint?: string }[];
@@ -200,11 +200,11 @@ function ChoiceList<T extends string>({ name, options, value, onChange }: {
       {options.map((o) => {
         const on = value === o.value;
         return (
-          <label key={o.value} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.9rem 1.1rem', borderRadius: '12px', cursor: 'pointer', border: on ? '2px solid #1d4ed8' : '1px solid rgba(148,163,184,0.35)', background: on ? 'rgba(29,78,216,0.05)' : 'white' }}>
-            <input type="radio" name={name} checked={on} onChange={() => onChange(o.value)} style={{ width: 18, height: 18, accentColor: '#1d4ed8' }} />
+          <label key={o.value} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.9rem 1.1rem', borderRadius: '12px', cursor: 'pointer', border: on ? '2px solid #1b3f8b' : '1px solid rgba(148,163,184,0.35)', background: on ? 'rgba(27, 63, 139,0.05)' : 'white' }}>
+            <input type="radio" name={name} checked={on} onChange={() => onChange(o.value)} style={{ width: 18, height: 18, accentColor: '#1b3f8b' }} />
             <span>
               <span style={{ display: 'block', fontWeight: on ? 700 : 600, color: '#0f172a' }}>{o.label}</span>
-              {o.hint && <span style={{ display: 'block', fontSize: '0.82rem', color: '#64748b' }}>{o.hint}</span>}
+              {o.hint && <span style={{ display: 'block', fontSize: '0.82rem', color: '#5b6475' }}>{o.hint}</span>}
             </span>
           </label>
         );
@@ -398,7 +398,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
 
   const wide = step === 9 || step === 10 || step === REVIEW;
 
-  // Rendered inside the employer portal page (side menu and top bar stay visible), like Indeed's "Create a job post"
+  // Rendered inside the employer portal page (side menu and top bar stay visible)
   return (
     <section className="jc-page" aria-label="Job post form">
       {/* Title row */}
@@ -421,7 +421,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
             <span>Step {step - firstStep + 1} of {STEPS.length - firstStep}</span>
           </div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((step - firstStep + 1) / (STEPS.length - firstStep)) * 100)} style={{ height: 6, borderRadius: 999, background: '#e2e8f0', overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${((step - firstStep + 1) / (STEPS.length - firstStep)) * 100}%`, background: '#1d4ed8', transition: 'width 0.2s' }} />
+            <div style={{ height: '100%', width: `${((step - firstStep + 1) / (STEPS.length - firstStep)) * 100}%`, background: '#1b3f8b', transition: 'width 0.2s' }} />
           </div>
         </div>
       </div>
@@ -447,7 +447,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                 <div style={{ marginTop: '1.25rem' }}>
                   <label htmlFor="jp-template" style={lbl}>Previous job</label>
                   {previousJobs.length === 0 ? (
-                    <p style={{ margin: 0, color: '#64748b' }}>You have no previous jobs yet. Create a brand new post instead.</p>
+                    <p style={{ margin: 0, color: '#5b6475' }}>You have no previous jobs yet. Create a brand new post instead.</p>
                   ) : (
                     <select id="jp-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} style={input}>
                       <option value="">Select a job…</option>
@@ -515,7 +515,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                 <div>
                   <p style={{ ...lbl, textTransform: 'none', letterSpacing: 0, fontSize: '0.95rem', color: '#0f172a' }}>Is U.S. citizenship required for this position? *</p>
                   <ChoiceList name="us-citizen" value={yn(form.usCitizenRequired)} onChange={(v) => set('usCitizenRequired', v === 'yes')} options={YES_NO} />
-                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.82rem', color: '#5b6475' }}>
                     If yes, the post shows &ldquo;U.S. citizenship required&rdquo; and every applicant must confirm they are a U.S. citizen.
                     Only require it when the contract or a law calls for it (for example, a security clearance).
                   </p>
@@ -597,7 +597,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                   return (
                     <button key={b} type="button" aria-pressed={on}
                       onClick={() => set('benefits', on ? form.benefits.filter((x) => x !== b) : [...form.benefits, b])}
-                      style={{ padding: '0.5rem 0.95rem', borderRadius: 999, cursor: 'pointer', fontSize: '0.88rem', fontWeight: on ? 700 : 500, border: on ? '2px solid #1d4ed8' : '1px solid rgba(148,163,184,0.45)', background: on ? 'rgba(29,78,216,0.07)' : 'white', color: on ? '#1d4ed8' : '#334155' }}>
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: 999, cursor: 'pointer', fontSize: '0.88rem', fontWeight: on ? 700 : 500, border: on ? '2px solid #1b3f8b' : '1px solid rgba(148,163,184,0.45)', background: on ? 'rgba(27, 63, 139,0.07)' : 'white', color: on ? '#1b3f8b' : '#334155' }}>
                       {on ? '✓ ' : '+ '}{b}
                     </button>
                   );
@@ -624,7 +624,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                   }}>
                   Improve your job description
                 </button>
-                <span style={{ color: '#1e3a8a', fontSize: '0.85rem', flex: 1, minWidth: 220 }}>
+                <span style={{ color: '#102b63', fontSize: '0.85rem', flex: 1, minWidth: 220 }}>
                   Fills empty sections with a starting draft based on the job title. You can edit or replace it; you are responsible for its accuracy.
                 </span>
               </div>
@@ -669,11 +669,11 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                     const on = form.screeningQuestions.includes(q.id);
                     return (
                       <label key={q.id} style={{ display: 'flex', gap: '0.85rem', padding: '0.6rem 0', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={on} style={{ width: 18, height: 18, accentColor: '#1d4ed8', marginTop: 2 }}
+                        <input type="checkbox" checked={on} style={{ width: 18, height: 18, accentColor: '#1b3f8b', marginTop: 2 }}
                           onChange={(e) => set('screeningQuestions', e.target.checked ? [...form.screeningQuestions, q.id] : form.screeningQuestions.filter((x) => x !== q.id))} />
                         <span>
                           <span style={{ display: 'block', color: '#0f172a', fontWeight: on ? 600 : 400 }}>{q.label}</span>
-                          <span style={{ display: 'block', color: '#64748b', fontSize: '0.78rem' }}>{q.hint}</span>
+                          <span style={{ display: 'block', color: '#5b6475', fontSize: '0.78rem' }}>{q.hint}</span>
                         </span>
                       </label>
                     );
@@ -698,10 +698,10 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                 <dl style={{ margin: 0, display: 'grid', gap: '0.75rem' }}>
                   {reviewRows.map((r) => (
                     <div key={r.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 200px) 1fr auto', gap: '1rem', alignItems: 'start', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
-                      <dt style={{ fontWeight: 600, color: '#64748b', fontSize: '0.88rem' }}>{r.label}</dt>
+                      <dt style={{ fontWeight: 600, color: '#5b6475', fontSize: '0.88rem' }}>{r.label}</dt>
                       <dd style={{ margin: 0, color: '#0f172a', fontSize: '0.9rem', minWidth: 0, maxHeight: '8rem', overflowY: 'auto' }}>{r.value}</dd>
                       {r.step >= 0
-                        ? <button type="button" onClick={() => goTo(r.step)} aria-label={`Edit ${r.label}`} style={{ background: 'none', border: 'none', color: '#1d4ed8', fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem' }}>Edit</button>
+                        ? <button type="button" onClick={() => goTo(r.step)} aria-label={`Edit ${r.label}`} style={{ background: 'none', border: 'none', color: '#1b3f8b', fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem' }}>Edit</button>
                         : <span />}
                     </div>
                   ))}
@@ -743,16 +743,16 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
                     ['backgroundCheck', 'Background check', 'Tell candidates this job requires a background check.'],
                   ] as const).map(([key, title, hint]) => (
                     <label key={key} style={{ display: 'flex', gap: '0.85rem', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={s[key]} onChange={(e) => setSetting(key, e.target.checked)} style={{ width: 18, height: 18, accentColor: '#1d4ed8', marginTop: 2 }} />
+                      <input type="checkbox" checked={s[key]} onChange={(e) => setSetting(key, e.target.checked)} style={{ width: 18, height: 18, accentColor: '#1b3f8b', marginTop: 2 }} />
                       <span>
                         <span style={{ display: 'block', fontWeight: 600, color: '#0f172a' }}>{title}</span>
-                        <span style={{ display: 'block', fontSize: '0.82rem', color: '#64748b' }}>{hint}</span>
+                        <span style={{ display: 'block', fontSize: '0.82rem', color: '#5b6475' }}>{hint}</span>
                       </span>
                     </label>
                   ))}
                   <p style={{ margin: 0, fontSize: '0.88rem', color: '#475569' }}>
                     <strong>Hiring timeline:</strong> {labelOf(HIRING_TIMEFRAME_OPTIONS, form.hiringTimeframe)}{' '}
-                    <button type="button" onClick={() => goTo(5)} style={{ background: 'none', border: 'none', color: '#1d4ed8', fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit</button>
+                    <button type="button" onClick={() => goTo(5)} style={{ background: 'none', border: 'none', color: '#1b3f8b', fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit</button>
                   </p>
                 </div>
               </section>
@@ -780,7 +780,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 1.5rem', borderBottom: '1px solid #e2e8f0', position: 'sticky', top: 0, background: 'white' }}>
               <div>
                 <strong style={{ color: '#0f172a' }}>Job post preview</strong>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>The live post people view may look slightly different.</p>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: '#5b6475' }}>The live post people view may look slightly different.</p>
               </div>
               <button type="button" onClick={() => setShowPreview(false)} style={ghostBtn}>Close preview</button>
             </div>
@@ -813,7 +813,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
         <div role="dialog" aria-modal="true" aria-label="Exit job posting" style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1rem' }}>
           <div style={{ background: 'white', borderRadius: 20, padding: '2rem', maxWidth: 400, width: '100%' }}>
             <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>{editingJob ? 'Save changes?' : 'Exit job posting?'}</h3>
-            <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.6 }}>
+            <p style={{ margin: '0 0 1.5rem', color: '#5b6475', lineHeight: 1.6 }}>
               {editingJob ? 'Save your changes or discard them to exit.' : 'Save your progress as a draft to continue later, or discard to exit without saving.'}
             </p>
             <div style={{ display: 'grid', gap: '0.6rem' }}>

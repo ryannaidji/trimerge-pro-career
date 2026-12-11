@@ -1,7 +1,8 @@
 "use client";
 
-// Employer portal shell (inspired by Indeed for Employers, see docs/employer-portal-redesign.md):
-// left icon rail that expands to labels, top bar (Help, Notifications, account, Ask TriMerge), page content.
+// Employer portal shell (TriMerge brand, see docs/brand-redesign.md): navy sidebar with the logo,
+// labeled links and the signed-in recruiter; top bar with the current section (Help, Notifications,
+// account, Ask TriMerge); page content.
 // Author: Ryan Naidji
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
@@ -9,7 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3, Bell, Bot, BriefcaseBusiness, CalendarDays, ChevronDown, CircleHelp, FolderOpen, Home,
-  LogOut, Mail, Menu, Plus, Settings, User, UserSearch, Users,
+  LogOut, Mail, Plus, Settings, UserSearch, Users,
 } from "lucide-react";
 import { useUser } from "@/contexts/userContext/userContext";
 import { authFetch } from "@/app/util/session";
@@ -38,33 +39,22 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
   const pathname = usePathname() ?? "";
   const { state, logout } = useUser();
   const user = state.user;
-  const [expanded, setExpanded] = useState(false);
-
-  // Collapse the expanded rail after navigating (menus close themselves when a link is used)
-  const [lastPath, setLastPath] = useState(pathname);
-  if (lastPath !== pathname) {
-    setLastPath(pathname);
-    setExpanded(false);
-  }
-
   const createActive = pathname.startsWith("/employer/jobs/new");
+  const current = createActive ? "Create a job post" : EMPLOYER_NAV.find((item) => isActive(pathname, item))?.label ?? "Employer portal";
+  const name = [user?.profile?.firstName, user?.profile?.lastName].filter(Boolean).join(" ");
+  const initials = (name || user?.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
   return (
     <div className="emp-shell">
-      <nav className={`emp-rail${expanded ? " emp-rail--open" : ""}`} aria-label="Employer navigation">
-        <button
-          type="button"
-          className="emp-rail-toggle"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
-        >
-          <Menu size={20} aria-hidden />
-        </button>
-        <Link href="/employer/jobs/new" className={`emp-rail-create${createActive ? " is-active" : ""}`} aria-current={createActive ? "page" : undefined} title="Create new job post">
-          <Plus size={20} aria-hidden />
-          <span className="emp-rail-label">Create new</span>
+      <nav className="emp-rail" aria-label="Employer navigation">
+        <Link href="/employer" className="emp-rail-brand" aria-label="TriMergePRO Careers employer home">
+          <Image src="/Logo.png" alt="TriMergePRO Logo" width={190} height={84} style={{ objectFit: "contain" }} priority />
         </Link>
+        <Link href="/employer/jobs/new" className={`emp-rail-create${createActive ? " is-active" : ""}`} aria-current={createActive ? "page" : undefined} title="Create a job post">
+          <Plus size={18} aria-hidden />
+          <span className="emp-rail-label">Create a job post</span>
+        </Link>
+        <p className="emp-rail-section" aria-hidden="true">Recruiting</p>
         <ul className="emp-rail-list">
           {EMPLOYER_NAV.map((item) => {
             const Icon = item.icon;
@@ -72,20 +62,25 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
             return (
               <li key={item.href}>
                 <Link href={item.href} className={`emp-rail-link${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} title={item.label}>
-                  <Icon size={20} aria-hidden />
+                  <Icon size={19} aria-hidden />
                   <span className="emp-rail-label">{item.label}</span>
                 </Link>
               </li>
             );
           })}
         </ul>
+        <div className="emp-rail-foot">
+          <strong>{name || "TriMerge recruiter"}</strong>
+          <span>{user?.email ?? ""}</span>
+        </div>
       </nav>
 
       <div className="emp-body">
         <header className="emp-topbar">
-          <Link href="/employer" className="emp-logo" aria-label="TriMergePRO Careers employer home">
-            <Image src="/Logo.png" alt="TriMergePRO Logo" width={190} height={84} style={{ objectFit: "contain", height: "2.2rem", width: "auto" }} priority />
-          </Link>
+          <div className="emp-topbar-context">
+            <span>TriMerge recruiting · {current}</span>
+            <strong>{user?.profile?.firstName ? `Welcome back, ${user.profile.firstName}` : "Welcome back"}</strong>
+          </div>
           <div className="emp-topbar-actions">
             <TopMenu id="employer-help-menu" label="Help" icon={<CircleHelp size={18} aria-hidden />} showLabel>
               <li><button type="button" onClick={() => openAskTriMerge()}><Bot size={15} aria-hidden /> Ask TriMerge a question</button></li>
@@ -95,12 +90,11 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
               <li><Link href="/accessibility-statement">Accessibility statement</Link></li>
             </TopMenu>
             <NotificationsMenu pathname={pathname} />
-            <span className="emp-topbar-divider" aria-hidden="true" />
             <TopMenu
               id="employer-account-menu"
               label={`Account menu${user?.email ? ` (${user.email})` : ""}`}
-              icon={<User size={18} aria-hidden />}
-              text={<span className="emp-account-email">{user?.email ?? "Account"}</span>}
+              icon={<span className="emp-avatar" aria-hidden="true">{initials}</span>}
+              text={<span className="emp-account-email">{name || user?.email || "Account"}</span>}
               chevron
             >
               <li><Link href="/settings"><Settings size={15} aria-hidden /> Settings</Link></li>
@@ -207,7 +201,7 @@ function NotificationsMenu({ pathname }: { pathname: string }) {
   );
 }
 
-// Page header used by every employer page: title, pill sub-tabs and an optional action (Indeed pattern)
+// Page header used by every employer page: title, underlined sub-tabs and an optional action
 export function EmployerPageHeader({ title, tabs, action }: {
   title: string;
   // `active` overrides the pathname match (for tabs that differ only by query string)

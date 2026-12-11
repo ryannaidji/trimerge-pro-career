@@ -109,11 +109,11 @@ const steps = [
   },
   {
     title: 'Search and apply',
-    text: 'Browse open roles across every sector we serve and apply in just a few clicks.',
+    text: 'Browse TriMerge openings across every sector we serve and apply in just a few clicks.',
   },
   {
     title: 'Track your applications',
-    text: 'Follow your application status and hear from employers, all in one place.',
+    text: 'Follow your application status and hear from TriMerge recruiters, all in one place.',
   },
 ]
 
@@ -143,7 +143,7 @@ export default function Home() {
               sizes="(min-width: 1180px) 1180px, 100vw"
               style={{ objectFit: 'cover' }}
             />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,23,46,0.55), rgba(7,23,46,0.35))' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,31,68,0.55), rgba(11,31,68,0.35))' }} />
 
             <div className="tp-hero-overlay" style={{ position: 'absolute', inset: 0, zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center', padding: '2rem 1.5rem' }}>
               <h1 className="tp-title" style={{ color: 'white', fontSize: 'clamp(2.2rem, 6vw, 4rem)', margin: 0, transform: 'translateY(-1rem)' }}>
@@ -155,8 +155,8 @@ export default function Home() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Job title, keywords, or company"
-                  aria-label="Job title, keywords, or company"
+                  placeholder="Role, skill or keyword"
+                  aria-label="Role, skill or keyword"
                   style={{ flex: '1 1 16rem', minWidth: 0, border: 'none', outline: 'none', background: 'transparent', padding: '0.75rem 1rem', fontSize: '1rem', color: 'var(--tp-ink)' }}
                 />
                 <span className="tp-hero-search-divider" style={{ width: '1px', height: '1.75rem', background: 'rgba(148,163,184,0.35)', flexShrink: 0 }} aria-hidden="true" />
@@ -166,8 +166,8 @@ export default function Home() {
                     type="text"
                     value={searchLocation}
                     onChange={(e) => setSearchLocation(e.target.value)}
-                    placeholder="City, state, zip code, or remote"
-                    aria-label="City, state, zip code, or remote"
+                    placeholder="City, state or Remote"
+                    aria-label="City, state or Remote"
                     style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', padding: '0.75rem 0', fontSize: '1rem', color: 'var(--tp-ink)' }}
                   />
                 </div>
@@ -208,7 +208,7 @@ export default function Home() {
                     One Workforce Platform
                   </h2>
                   <p style={{ fontSize: '1.08rem', margin: '0.6rem 0 0', maxWidth: '40rem', color: 'var(--tp-ink)', lineHeight: 1.75 }}>
-                    TriMergePRO Careers connects talented professionals with employers across government, commercial, nonprofit, healthcare, engineering, technology, and professional services through one workforce platform.
+                    TriMergePRO Careers is the careers site of TriMerge Consulting Group. Every role here is a TriMerge opening, across government, commercial, nonprofit, healthcare, engineering, technology and professional services, and the TriMerge HR team reviews every application.
                   </p>
                 </div>
 
@@ -253,7 +253,7 @@ export default function Home() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))', gap: '1.5rem', marginTop: '1.25rem' }}>
             {steps.map((step, index) => (
               <div key={step.title} style={{ display: 'flex', gap: '0.95rem' }}>
-                <div style={{ width: '2.3rem', height: '2.3rem', borderRadius: '999px', background: 'linear-gradient(135deg, var(--tp-primary), #0b3aa7)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 800, flexShrink: 0 }}>{index + 1}</div>
+                <div style={{ width: '2.3rem', height: '2.3rem', borderRadius: '999px', background: 'var(--tp-gold)', color: 'var(--tp-navy)', display: 'grid', placeItems: 'center', fontWeight: 800, flexShrink: 0 }}>{index + 1}</div>
                 <div>
                   <div style={{ fontWeight: 800, color: 'var(--tp-ink)' }}>{step.title}</div>
                   <div style={{ fontSize: '0.96rem', marginTop: '0.25rem', color: 'var(--tp-ink)', lineHeight: 1.75 }}>{step.text}</div>

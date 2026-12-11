@@ -290,7 +290,7 @@ test('navbar on Browse Jobs keeps employer and visitor navigation (#74)', async 
 
 const publicJobs = async (search: string) => (await api(`/api/v1/public/jobs?page=1&limit=5&search=${encodeURIComponent(search)}`)).data.jobs as { title: string; location: string }[];
 
-// Job-post wizard (one question per screen): open "Create new" and start a brand new post
+// Job-post wizard (one question per screen): open "Create a job post" and start a brand new post
 async function startNewJobPost(page: Page, title: string) {
   await page.goto('/employer/jobs/new');
   const wizard = page.getByRole('region', { name: 'Job post form' });
@@ -383,7 +383,7 @@ test('employer: close and reopen a job (#90)', async ({ page }) => {
   // A closed job is also hidden from signed-in candidates
   await signIn(page, 'candidate');
   await page.goto('/browse-jobs');
-  await page.getByPlaceholder('Job title, keywords, or company').fill(closeJob);
+  await page.getByPlaceholder('Role, skill or keyword').fill(closeJob);
   await expect(page.getByText('No jobs match your search')).toBeVisible({ timeout: 20_000 });
   await signIn(page, 'employer');
   await page.goto('/employer/jobs');
@@ -420,7 +420,7 @@ test('employer: jobs table filters, counts and private tags (portal phase 2)', a
 test('candidate: an applied job shows Applied instead of Apply Now (#94)', async ({ page }) => {
   await signIn(page, 'candidate');
   await page.goto('/browse-jobs');
-  await page.getByPlaceholder('Job title, keywords, or company').fill(jobTitle);
+  await page.getByPlaceholder('Role, skill or keyword').fill(jobTitle);
   await page.getByText(jobTitle).first().click();
   await expect(page.getByText('Applied', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Apply Now' })).toHaveCount(0);
@@ -428,7 +428,7 @@ test('candidate: an applied job shows Applied instead of Apply Now (#94)', async
 
 test('visitor: filter jobs by sector and employment type (#95)', async ({ page }) => {
   await page.goto('/browse-jobs');
-  await page.getByPlaceholder('Job title, keywords, or company').fill(String(run));
+  await page.getByPlaceholder('Role, skill or keyword').fill(String(run));
   await expect(page.getByText(cityJob).first()).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Filter jobs by sector').selectOption('EMERGENCY_MANAGEMENT');
   await expect(page.getByText(jobTitle)).toHaveCount(0, { timeout: 20_000 });
@@ -443,7 +443,7 @@ test('visitor: load more reaches every job (#92)', async ({ page }) => {
   test.skip(total <= 50, 'needs more than 50 open jobs');
   await page.goto('/browse-jobs');
   // Other tests may post jobs meanwhile, so only check that a count is shown
-  await expect(page.getByText(/\d+ jobs found/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/\d+ open roles?/)).toBeVisible({ timeout: 20_000 });
   // Pages hold 50 jobs: keep loading until the button disappears (local databases grow with test runs)
   const more = page.getByRole('button', { name: 'Load more jobs' });
   for (let i = 0; i < Math.ceil(total / 50) + 5 && await more.count(); i++) {
@@ -637,7 +637,7 @@ test('employer: departments match TriMerge sectors (#62)', async ({ page }) => {
 test('candidate: resume picker in the application form is keyboard accessible (#24, #63)', async ({ page }) => {
   await signIn(page, 'candidate');
   await page.goto('/browse-jobs');
-  await page.getByPlaceholder('Job title, keywords, or company').fill(cityJob);
+  await page.getByPlaceholder('Role, skill or keyword').fill(cityJob);
   await page.getByText(cityJob).first().click();
   await page.getByRole('button', { name: 'Apply Now' }).click();
   await expect(page.getByRole('button', { name: /Resume: choose a file/ })).toBeVisible({ timeout: 15_000 });

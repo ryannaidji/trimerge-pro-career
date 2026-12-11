@@ -1,6 +1,6 @@
 "use client";
 
-// Employer portal "Tags" (phase 2, Indeed Jobs › Tags): tags used on the employer's jobs,
+// Employer portal "Tags" (phase 2, Jobs › Tags): tags used on the employer's jobs,
 // how many jobs carry each, rename and delete. Tags are created from the jobs table ("Manage tags").
 // Author: Ryan Naidji
 import { useCallback, useEffect, useState } from "react";

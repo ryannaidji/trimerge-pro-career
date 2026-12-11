@@ -1,12 +1,12 @@
 "use client";
 
-// Employer portal "Candidates" (phase 3, inspired by Indeed "Manage candidates" / "Find candidates").
+// Employer portal "Candidates" (phase 3): "Manage candidates" and "Find candidates".
 // - Manage candidates: every application across the employer's jobs (or one job), hiring-stage tabs
 //   with counts, search and private interest marks (✓ / ? / ✗).
 // - Find candidates: people who applied to the employer's other jobs and fit the selected job
 //   (rule-based, no AI).
 // - AI ranking: one job's applicants ranked by an advisory AI match score (AiRanking.tsx).
-// A candidate opens on their own page (/employer/candidates/<applicationId>), like Indeed.
+// A candidate opens on their own page (/employer/candidates/<applicationId>).
 // Data: GET /api/v1/applications/employer, GET /api/v1/applications/employer/find-candidates,
 //       PATCH /api/v1/applications/:id/interest.
 // Author: Ryan Naidji
@@ -176,7 +176,7 @@ function ManageCandidates({ jobId, onNotice }: {
 
   return (
     <>
-      {/* Hiring stages with counts (Indeed pattern) */}
+      {/* Hiring stages with counts */}
       <div role="group" aria-label="Hiring stage" className="emp-stage-tabs">
         {[{ value: "" as const, label: "All" }, ...STAGES].map((s) => (
           <button key={s.value || "ALL"} type="button" aria-pressed={stage === s.value} onClick={() => { setStage(s.value); setPage(1); }}>

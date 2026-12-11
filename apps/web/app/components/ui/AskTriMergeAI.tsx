@@ -131,7 +131,7 @@ export default function AskTriMergeAI() {
                   borderRadius: '14px',
                   fontSize: '0.88rem',
                   lineHeight: 1.5,
-                  background: message.role === 'user' ? 'var(--tp-primary)' : 'rgba(29,78,216,0.07)',
+                  background: message.role === 'user' ? 'var(--tp-primary)' : 'rgba(27, 63, 139,0.07)',
                   color: message.role === 'user' ? 'white' : 'var(--tp-ink)',
                 }}>
                   {message.text}
@@ -158,7 +158,7 @@ export default function AskTriMergeAI() {
                   key={action.label}
                   type="button"
                   onClick={() => onQuickAction(action)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.7rem', borderRadius: '999px', border: '1px solid rgba(29,78,216,0.18)', background: 'rgba(29,78,216,0.06)', color: 'var(--tp-primary)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.7rem', borderRadius: '999px', border: '1px solid rgba(27, 63, 139,0.18)', background: 'rgba(27, 63, 139,0.06)', color: 'var(--tp-primary)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
                 >
                   <Icon size={13} />
                   {action.label}

@@ -21,7 +21,7 @@ type Application = {
 };
 
 const statusConfig: Record<ApiStatus, { label: string; icon: typeof Clock; background: string; color: string }> = {
-  PENDING: { label: 'Submitted', icon: Clock, background: '#DBEAFE', color: '#1D4ED8' },
+  PENDING: { label: 'Submitted', icon: Clock, background: '#DBEAFE', color: '#1b3f8b' },
   REVIEWED: { label: 'Under review', icon: Eye, background: '#E0E7FF', color: '#3730A3' },
   SHORTLISTED: { label: 'Shortlisted', icon: Star, background: '#FEF3C7', color: '#92400E' },
   INTERVIEWING: { label: 'Interviewing', icon: CalendarDays, background: '#EDE9FE', color: '#5B21B6' },
@@ -98,9 +98,9 @@ export function MyApplications() {
   const count = (s: ApiStatus) => list.filter((a) => a.status === s).length;
 
   return (
-    <div style={{ flex: 1, minHeight: '90vh', overflowY: 'auto', background: 'linear-gradient(180deg, #f8fbff 0%, #f4f7fb 42%, #eef4fb 100%)' }}>
+    <div style={{ flex: 1, minHeight: '90vh', overflowY: 'auto', background: 'var(--tp-bg)' }}>
       <div className="tp-container" style={{ paddingTop: '2rem', paddingBottom: '2rem' }}>
-        <div className="tp-card-soft tp-fade-up" style={{ marginBottom: '1.25rem', padding: '1.5rem', background: 'linear-gradient(135deg, #07172e 0%, #1d4ed8 100%)', color: 'white', position: 'relative', overflow: 'hidden' }}>
+        <div className="tp-card-soft tp-fade-up" style={{ marginBottom: '1.25rem', padding: '1.5rem', background: 'linear-gradient(135deg, #0b1f44 0%, #1b3f8b 100%)', color: 'white', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <div>
               <div className="tp-chip" style={{ background: 'rgba(255,255,255,0.12)', color: 'white', borderColor: 'rgba(255,255,255,0.14)' }}>Application tracker</div>

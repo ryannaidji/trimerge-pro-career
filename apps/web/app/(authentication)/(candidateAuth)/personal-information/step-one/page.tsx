@@ -253,9 +253,9 @@ function Page() {
                         <div style={{ display: 'grid', gap: '0.65rem' }}>
                             <span style={{ fontWeight: 800, color: 'var(--tp-ink)' }}>Resume</span>
                             <input type="file" accept=".pdf,.doc,.docx" onChange={(e) => { void handleResumeChange(e.target.files?.[0] ?? null); }} style={{ display: 'none' }} id="resume-upload" />
-                            <label htmlFor="resume-upload" style={{ display: 'grid', gap: '0.75rem', padding: '1rem', borderRadius: '18px', border: '1px dashed rgba(29,78,216,0.35)', background: 'rgba(29,78,216,0.04)', cursor: 'pointer' }}>
+                            <label htmlFor="resume-upload" style={{ display: 'grid', gap: '0.75rem', padding: '1rem', borderRadius: '18px', border: '1px dashed rgba(27, 63, 139,0.35)', background: 'rgba(27, 63, 139,0.04)', cursor: 'pointer' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                    <div style={{ width: '2.6rem', height: '2.6rem', borderRadius: '16px', background: 'rgba(29,78,216,0.1)', color: 'var(--tp-primary)', display: 'grid', placeItems: 'center' }}>
+                                    <div style={{ width: '2.6rem', height: '2.6rem', borderRadius: '16px', background: 'rgba(27, 63, 139,0.1)', color: 'var(--tp-primary)', display: 'grid', placeItems: 'center' }}>
                                         <FileUp size={16} />
                                     </div>
                                     <div>
@@ -265,7 +265,7 @@ function Page() {
                                 </div>
                                 {resumeFile ? <div style={{ color: 'var(--tp-primary)', fontWeight: 800 }}>{resumeFile.name}</div> : <div style={{ color: 'var(--tp-muted)' }}>Click to choose a file</div>}
                             </label>
-                            {prefillStatus && <p role="status" style={{ margin: 0, color: '#1e3a8a', fontSize: '0.9rem' }}>{prefillStatus}</p>}
+                            {prefillStatus && <p role="status" style={{ margin: 0, color: '#102b63', fontSize: '0.9rem' }}>{prefillStatus}</p>}
                         </div>
 
                         {error && <div role="alert" style={{ color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', padding: '0.85rem 1rem', borderRadius: '16px', fontWeight: 700 }}>{error}</div>}

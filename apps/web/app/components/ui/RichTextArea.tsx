@@ -77,7 +77,7 @@ export function RichTextArea({
       {/* Editable area with placeholder */}
       <div style={{ position: 'relative' }}>
         {isEmpty && placeholder && (
-          <div style={{ position: 'absolute', top: '0.85rem', left: '1rem', color: '#64748b', pointerEvents: 'none', fontSize: '1rem', lineHeight: 1.6, zIndex: 0 }}>
+          <div style={{ position: 'absolute', top: '0.85rem', left: '1rem', color: '#5b6475', pointerEvents: 'none', fontSize: '1rem', lineHeight: 1.6, zIndex: 0 }}>
             {placeholder}
           </div>
         )}

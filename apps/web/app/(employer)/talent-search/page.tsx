@@ -106,7 +106,7 @@ export default function TalentSearchPage() {
                     {r.skills.map((s) => {
                       const hit = r.matchedSkills.includes(s.toLowerCase());
                       return (
-                        <li key={s} style={{ padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.8rem", background: hit ? "#dbeafe" : "#f1f5f9", color: hit ? "#1e3a8a" : "#334155", fontWeight: hit ? 700 : 500 }}>
+                        <li key={s} style={{ padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.8rem", background: hit ? "#dbeafe" : "#f1f5f9", color: hit ? "#102b63" : "#334155", fontWeight: hit ? 700 : 500 }}>
                           {s}{hit ? <span className="sr-only"> (matches your search)</span> : null}
                         </li>
                       );

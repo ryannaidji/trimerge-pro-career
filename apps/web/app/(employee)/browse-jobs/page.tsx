@@ -634,75 +634,89 @@ function BrowseJobs() {
   const salaryMaxPct = Math.round(((salaryMaxNum - SALARY_MIN) / salaryRangeWidth) * 100)
 
   return (
-    <div className="flex-1 overflow-hidden" style={{ background: '#f8fafc', minHeight: '90vh' }}>
+    <div className="flex-1 overflow-hidden" style={{ background: 'var(--tp-bg)', minHeight: '90vh' }}>
       <div className="tp-container" style={{ paddingTop: '2rem', paddingBottom: '2rem' }}>
 
-        {/* Page header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+        {/* Page header (docs/brand-redesign.md) */}
+        <div className="bj-header">
           <div>
-            <p style={{ margin: 0, fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Career marketplace</p>
-            <h1 style={{ margin: '0.2rem 0 0', fontSize: 'clamp(1.4rem, 2.5vw, 1.9rem)', letterSpacing: '-0.04em', color: '#0f172a', fontWeight: 800 }}>Browse jobs</h1>
+            <p className="bj-kicker">Open roles at TriMerge</p>
+            <h1>Browse jobs</h1>
           </div>
-          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#64748b' }}>
-            <span style={{ fontWeight: 800, color: '#1d4ed8', fontSize: '1.1rem' }}>{jobTotal ?? filteredJobs.length}</span>{' '}{(jobTotal ?? filteredJobs.length) === 1 ? 'job' : 'jobs'} found
+          <div className="bj-count">
+            <strong>{jobTotal ?? filteredJobs.length}</strong>{' '}{(jobTotal ?? filteredJobs.length) === 1 ? 'open role' : 'open roles'}
           </div>
         </div>
 
-        <div className="bj-layout" style={{ display: 'flex', flexDirection: 'row', gap: 32, alignItems: 'flex-start', height: '80vh' }}>
-        {/* Left: Job List */}
-  <div className="bj-list" style={{ flex: '0 0 52%', minWidth: 0, maxWidth: '52%' }}>
-          {/* Indeed-style dual search bar */}
-          <div className="bj-search" style={{ display: 'flex', alignItems: 'center', background: 'white', borderRadius: 14, border: '1px solid rgba(148,163,184,0.22)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.12)', marginBottom: 24, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', flex: 1, padding: '0.7rem 1rem', borderRight: '1px solid rgba(148,163,184,0.2)' }}>
-              <svg style={{ width: 18, height: 18, color: '#64748b', marginRight: 8, flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-              <input
-                type="text"
-                placeholder="Job title, keywords, or company"
-                aria-label="Search jobs by title, keyword or company"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 15, color: '#0f172a' }}
-              />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', flex: 1, padding: '0.7rem 1rem' }}>
-              <svg style={{ width: 18, height: 18, color: '#64748b', marginRight: 8, flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
-              <input
-                type="text"
-                placeholder="City, state, or remote"
-                aria-label="Filter jobs by location"
-                value={locationTerm}
-                onChange={e => setLocationTerm(e.target.value)}
-                style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 15, color: '#0f172a' }}
-              />
-            </div>
-          </div>
+        {/* Layout (docs/brand-redesign.md): filters in a left column, job cards on the right,
+            details in a panel that slides in over the page */}
+        <div className="bj-layout">
+          <aside className="bj-filters" aria-label="Filter jobs">
+            <p className="bj-filters-title">Find your role</p>
+            <label className="bj-field">
+              <span>Keyword</span>
+              <span className="bj-input">
+                <svg style={{ width: 18, height: 18, color: '#5b6475', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                <input
+                  type="text"
+                  placeholder="Role, skill or keyword"
+                  aria-label="Search jobs by role, skill or keyword"
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                />
+              </span>
+            </label>
+            <label className="bj-field">
+              <span>Location</span>
+              <span className="bj-input">
+                <svg style={{ width: 18, height: 18, color: '#5b6475', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+                <input
+                  type="text"
+                  placeholder="City, state or Remote"
+                  aria-label="Filter jobs by location"
+                  value={locationTerm}
+                  onChange={e => setLocationTerm(e.target.value)}
+                />
+              </span>
+            </label>
+            <label className="bj-field">
+              <span>Sector</span>
+              <select aria-label="Filter jobs by sector" value={filterDepartment} onChange={e => setFilterDepartment(e.target.value)}>
+                <option value="">All sectors</option>
+                {DEPARTMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </label>
+            <label className="bj-field">
+              <span>Employment type</span>
+              <select aria-label="Filter jobs by employment type" value={filterType} onChange={e => setFilterType(e.target.value)}>
+                <option value="">All employment types</option>
+                <option value="FULL_TIME">Full time</option>
+                <option value="PART_TIME">Part time</option>
+                <option value="CONTRACT">Contract</option>
+                <option value="TEMPORARY">Temporary</option>
+                <option value="INTERNSHIP">Internship</option>
+              </select>
+            </label>
+            {(searchTerm || locationTerm || filterDepartment || filterType) && (
+              <button type="button" className="bj-clear" onClick={() => { setSearchTerm(''); setLocationTerm(''); setFilterDepartment(''); setFilterType('') }}>
+                Clear filters
+              </button>
+            )}
+            <p className="bj-filters-note">Every role is posted by the TriMerge HR team, and a TriMerge recruiter reviews every application.</p>
+          </aside>
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: -12, marginBottom: 16 }}>
-            <select aria-label="Filter jobs by sector" value={filterDepartment} onChange={e => setFilterDepartment(e.target.value)} style={{ flex: '1 1 12rem', minWidth: 0, padding: '0.55rem 0.75rem', borderRadius: 10, border: '1px solid rgba(148,163,184,0.35)', background: 'white', fontSize: 14, color: '#0f172a' }}>
-              <option value="">All sectors</option>
-              {DEPARTMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
-            <select aria-label="Filter jobs by employment type" value={filterType} onChange={e => setFilterType(e.target.value)} style={{ flex: '1 1 10rem', minWidth: 0, padding: '0.55rem 0.75rem', borderRadius: 10, border: '1px solid rgba(148,163,184,0.35)', background: 'white', fontSize: 14, color: '#0f172a' }}>
-              <option value="">All employment types</option>
-              <option value="FULL_TIME">Full time</option>
-              <option value="PART_TIME">Part time</option>
-              <option value="CONTRACT">Contract</option>
-              <option value="TEMPORARY">Temporary</option>
-              <option value="INTERNSHIP">Internship</option>
-            </select>
-          </div>
-
+          <section className="bj-list" aria-label="Job results">
           {/* Section heading for screen readers keeps heading levels sequential (h1 > h2 > h3 job titles) */}
           <h2 className="sr-only">Job listings</h2>
-          <div className="flex gap-10 flex-col overflow-y-scroll max-h-[62vh] tp-job-scroll" role="region" aria-label="Job listings" tabIndex={0} style={{ rowGap: 20, paddingBottom: "5rem", paddingRight: '0.5rem' }}>
+          <div className="bj-grid" role="region" aria-label="Job listings">
             {/* top-match card removed — anonymous users now see public jobs, and personalized top-match is hidden */}
             {loadingJobs ? (
-              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#64748B', display: 'grid', gap: 12 }}>
+              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#5b6475', display: 'grid', gap: 12 }}>
                 <span>Loading jobs…</span>
                 <SlowRequestNotice active={loadingJobs} />
               </div>
             ) : filteredJobs.length === 0 ? (
-              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#64748B' }}>No jobs match your search. Try other keywords or clear the filters.</div>
+              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#5b6475' }}>No jobs match your search. Try other keywords or clear the filters.</div>
             ) : (
               displayedJobs.map((job, index) => (
                 // Map the API job object to the JobCard props. JobCard expects a few fields; ensure defaults.
@@ -728,38 +742,21 @@ function BrowseJobs() {
               ))
             )}
             {!loadingJobs && (jobs?.length ?? 0) < (jobTotal ?? 0) && (
-              <button type="button" onClick={() => { void loadMoreJobs(); }} disabled={loadingMore} className="tp-btn-secondary" style={{ alignSelf: 'center' }}>
+              <button type="button" onClick={() => { void loadMoreJobs(); }} disabled={loadingMore} className="tp-btn-secondary bj-more">
                 {loadingMore ? 'Loading…' : 'Load more jobs'}
               </button>
             )}
           </div>
 
           
+          </section>
         </div>
+      </div>
 
-        {/* Right: Job Details Placeholder or Drawer */}
-  <div className="hide-scrollbar bj-placeholder" style={{ flex: '0 0 48%', minWidth: 0, maxWidth: '48%', borderRadius: 24, minHeight: 400, padding: 0, overflowY: 'auto', maxHeight: '70vh', display: selectedJob ? 'none' : 'block' }}>
-          {!selectedJob && (
-            <div style={{ textAlign: 'center', color: '#64748b', marginTop: 0, minHeight: 420, display: 'grid', placeItems: 'center', padding: '2rem', background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)' }}>
-              <div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem', color: '#0f172a' }}>Select a job to view details</div>
-                <div style={{ fontSize: '0.95rem', lineHeight: 1.65, color: '#64748b' }}>Open a listing to see the full description, skills, and available actions.</div>
-                {state.user?.accountType === 'EMPLOYER' && (
-                  <button onClick={() => window.location.assign('/employer/jobs/new')} className="tp-btn-primary" style={{ marginTop: '1.25rem' }}>
-                    Create Job Posting
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* If a job is selected, show the details in a floating drawer (for now, you can later refactor to show inline) */}
-        {selectedJob && (
-          <div className="hide-scrollbar bj-detail" role="dialog" aria-label="Job details" style={{ flex: '0 0 48%', minWidth: 0, maxWidth: '48%', overflowY: 'auto', height: '83vh' }}>
-            {
-              // Map the selected job into the shape expected by JobDetailDrawer
-            }
+      {/* Job details: slide-over panel on the right (full screen on phones); Escape, the close button or a click outside closes it */}
+      {selectedJob && (
+        <div className="bj-detail-backdrop" onClick={() => setSelectedJob(null)}>
+          <div className="hide-scrollbar bj-detail" role="dialog" aria-modal="true" aria-label="Job details" onClick={(e) => e.stopPropagation()}>
             <JobDetailDrawer
               job={selectedJob as DrawerJob}
               onClose={() => setSelectedJob(null)}
@@ -767,9 +764,8 @@ function BrowseJobs() {
               applied={appliedIds.has(String(selectedJob._id ?? selectedJob.id))}
             />
           </div>
-        )}
         </div>
-      </div>
+      )}
 
       {applyingToJob && (
         <ApplicationWizard
@@ -784,9 +780,9 @@ function BrowseJobs() {
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: '1.25rem' }}>
               <div>
                 <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.5rem', letterSpacing: '-0.04em', fontWeight: 800 }}>Create job posting</h2>
-                <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>Fill in the job details below to publish a new listing.</p>
+                <p style={{ margin: 0, color: '#5b6475', fontSize: '0.9rem' }}>Fill in the job details below to publish a new listing.</p>
               </div>
-              <button onClick={closeCreateModal} aria-label="Close create job" style={{ border: 'none', background: 'transparent', padding: '0.25rem', borderRadius: 8, cursor: 'pointer', color: '#64748b', fontSize: '1.1rem' }}>✕</button>
+              <button onClick={closeCreateModal} aria-label="Close create job" style={{ border: 'none', background: 'transparent', padding: '0.25rem', borderRadius: 8, cursor: 'pointer', color: '#5b6475', fontSize: '1.1rem' }}>✕</button>
             </div>
             <form onSubmit={handleCreateSubmit}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -906,7 +902,7 @@ function BrowseJobs() {
                       <div style={{ flex: 1 }}>
                         <div ref={trackRef} onPointerDown={onPointerDownTrack} style={{ position: 'relative', height: 48, touchAction: 'none' }}>
                           <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', height: 8, borderRadius: 8, background: '#F1F5F9' }} />
-                          <div style={{ position: 'absolute', left: `${salaryMinPct}%`, right: `${100 - salaryMaxPct}%`, top: '50%', transform: 'translateY(-50%)', height: 8, borderRadius: 8, background: 'linear-gradient(90deg,#60A5FA,#3B82F6)' }} />
+                          <div style={{ position: 'absolute', left: `${salaryMinPct}%`, right: `${100 - salaryMaxPct}%`, top: '50%', transform: 'translateY(-50%)', height: 8, borderRadius: 8, background: 'linear-gradient(90deg,#60A5FA,#1b3f8b)' }} />
                           {/* Custom thumbs with larger hitboxes */}
                           <button
                             type="button"
@@ -931,7 +927,7 @@ function BrowseJobs() {
                               zIndex: activeThumb === 'min' ? 4 : 2,
                             }}
                           >
-                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #2563EB', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
+                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #1b3f8b', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
                           </button>
                           <button
                             type="button"
@@ -956,7 +952,7 @@ function BrowseJobs() {
                               zIndex: activeThumb === 'max' ? 4 : 2,
                             }}
                           >
-                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #2563EB', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
+                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #1b3f8b', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
                           </button>
                         </div>
                       </div>
@@ -1008,7 +1004,7 @@ function BrowseJobs() {
                               }}
                               style={{ padding: '6px 8px', borderRadius: 6, background: '#fff', border: '1px solid #E2E8F0', flex: 1 }}
                             />
-                            <button type='button' onClick={addSkill} style={{ padding: '6px 10px', borderRadius: 6, background: '#1e3a8a', color: 'white' }}>Add</button>
+                            <button type='button' onClick={addSkill} style={{ padding: '6px 10px', borderRadius: 6, background: '#102b63', color: 'white' }}>Add</button>
                             <button type='button' onClick={() => { setShowSkillInput(false); setNewSkill(''); setShowSkillSuggestions(false); }} style={{ padding: '6px 8px', borderRadius: 6, background: 'transparent', border: '1px solid #e5e7eb' }}>Cancel</button>
                           </div>
                           {showSkillSuggestions && suggestions.length > 0 && (

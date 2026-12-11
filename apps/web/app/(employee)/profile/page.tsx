@@ -128,7 +128,7 @@ export default function MyProfilePage() {
               <p style={{ margin: 0, color: "#334155" }}>
                 Current resume{form.resumeOriginalName ? `: ${form.resumeOriginalName}` : ""}
                 {form.resumeUploadedAt ? ` (uploaded ${new Date(form.resumeUploadedAt).toLocaleDateString()})` : ""}.{" "}
-                <button type="button" onClick={() => void openProtectedFile(form.resumeUrl!)} style={{ background: "none", border: "none", padding: 0, color: "#1d4ed8", textDecoration: "underline", cursor: "pointer", fontSize: "1rem" }}>
+                <button type="button" onClick={() => void openProtectedFile(form.resumeUrl!)} style={{ background: "none", border: "none", padding: 0, color: "#1b3f8b", textDecoration: "underline", cursor: "pointer", fontSize: "1rem" }}>
                   Download
                 </button>
               </p>

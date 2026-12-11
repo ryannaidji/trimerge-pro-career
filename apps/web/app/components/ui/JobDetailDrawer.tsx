@@ -177,7 +177,7 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
     >
       <div style={{ position: 'sticky', top: 0, background: 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.92) 100%)', backdropFilter: 'blur(14px)', borderBottom: '1px solid rgba(229,231,235,0.9)', padding: 24, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, zIndex: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
         <div style={{ display: 'grid', gap: 8 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', width: 'fit-content', background: 'rgba(37,99,235,0.10)', color: '#2563EB', padding: '6px 12px', borderRadius: 9999, fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', width: 'fit-content', background: 'rgba(37,99,235,0.10)', color: '#1b3f8b', padding: '6px 12px', borderRadius: 9999, fontSize: 12, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
             Job details
           </span>
           <h2 style={{margin: 0, fontSize: 'clamp(1.75rem, 3vw, 2.15rem)', fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.05, color: '#0F172A'}}>{job.title}</h2>
@@ -202,46 +202,46 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
       <div style={{ padding: 24 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Briefcase size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+            <Briefcase size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
             <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Department</span>
             <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{department}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <MapPin size={15} style={{ color: '#2563EB', flexShrink: 0, marginTop: 2 }} />
+            <MapPin size={15} style={{ color: '#1b3f8b', flexShrink: 0, marginTop: 2 }} />
             <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110, paddingTop: 2 }}>Location</span>
             <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem', lineHeight: 1.4 }}>{job.location}</span>
           </div>
           {salaryDisplay && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <DollarSign size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <DollarSign size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Compensation</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{salaryDisplay}</span>
             </div>
           )}
           {job.locationType && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Building2 size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Building2 size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Work Location</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(LOCATION_TYPE_OPTIONS, job.locationType)}</span>
             </div>
           )}
           {job.employmentType && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Briefcase size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Briefcase size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Job Type</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(JOB_TYPE_OPTIONS, job.employmentType)}</span>
             </div>
           )}
           {job.numberOfHires != null && job.numberOfHires > 1 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Briefcase size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Briefcase size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Openings</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{job.numberOfHires}</span>
             </div>
           )}
           {job.hiringTimeframe && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Calendar size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Calendar size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Hiring Timeline</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{labelOf(HIRING_TIMEFRAME_OPTIONS, job.hiringTimeframe)}</span>
             </div>
@@ -256,20 +256,20 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
           )}
           {job.workArrangement && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Building2 size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Building2 size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Work Arrangement</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{formatArrangement(job.workArrangement)}</span>
             </div>
           )}
           {job.workSchedule && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Calendar size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <Calendar size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
               <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Work Schedule</span>
               <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{job.workSchedule}</span>
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Calendar size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
+            <Calendar size={15} style={{ color: '#1b3f8b', flexShrink: 0 }} />
             <span style={{ fontSize: '0.78rem', color: '#6B7280', minWidth: 110 }}>Posted</span>
             <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>{posted ? new Date(posted).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) : 'Unknown'}</span>
           </div>
@@ -281,7 +281,7 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
               ) : applyByEmail ? (
                 // The employer chose to receive applications by email in the job-post settings
                 <a href={`mailto:${settings.email}?subject=${encodeURIComponent(`Application: ${job.title ?? ''}`)}`}
-                  style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: 'linear-gradient(135deg, #1d4ed8, #2563EB)', color: 'white', fontWeight: 600, fontSize: '0.88rem', textDecoration: 'none' }}>
+                  style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: 'linear-gradient(135deg, #1b3f8b, #1b3f8b)', color: 'white', fontWeight: 600, fontSize: '0.88rem', textDecoration: 'none' }}>
                   Apply by email
                 </a>
               ) : (
@@ -289,7 +289,7 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
                 // Applying requires a candidate account (#19): visitors sign in first instead of
                 // filling the whole form and getting an error at the end
                 onClick={() => (state.user ? onApply?.() : window.location.assign('/login'))}
-                style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: 'linear-gradient(135deg, #1d4ed8, #2563EB)', color: 'white', fontWeight: 600, fontSize: '0.88rem', border: 'none', cursor: 'pointer' }}
+                style={{ padding: '0.55rem 1.4rem', borderRadius: 10, background: 'linear-gradient(135deg, #1b3f8b, #1b3f8b)', color: 'white', fontWeight: 600, fontSize: '0.88rem', border: 'none', cursor: 'pointer' }}
               >
                 {state.user ? 'Apply Now' : 'Log in to apply'}
               </button>
@@ -348,7 +348,7 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
             <h3 style={{ marginBottom: 12, fontSize: 18, fontWeight: 700, color: '#0F172A' }}>Skills</h3>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {job.skills.map((s, idx) => (
-                <span key={idx} style={{ background: '#EEF6FF', padding: '8px 12px', borderRadius: 9999, color: '#1D4ED8', fontSize: 12, fontWeight: 600, border: '1px solid #DBEAFE' }}>{s}</span>
+                <span key={idx} style={{ background: '#EEF6FF', padding: '8px 12px', borderRadius: 9999, color: '#1b3f8b', fontSize: 12, fontWeight: 600, border: '1px solid #DBEAFE' }}>{s}</span>
               ))}
             </div>
           </div>
@@ -381,7 +381,7 @@ export function JobDetailDrawer({ job, onClose, onApply, applied = false }: JobD
               <div style={{ display: 'grid', gap: 16 }}>
                 {Object.entries(grouped).map(([group, items]) => (
                   <div key={group}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>{group}</div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>{group}</div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {items.map((item) => (
                         <span key={item} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 999, padding: '5px 12px', fontSize: 12, fontWeight: 600, color: '#15803d' }}>

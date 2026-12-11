@@ -1,5 +1,7 @@
 # Employer portal redesign (inspired by Indeed for Employers)
 
+> **Update 2026-12-10:** the portal keeps this structure (routes, sections, features), but its look was redesigned with the TriMerge brand so it no longer resembles Indeed. See `docs/brand-redesign.md`.
+
 **Author:** Ryan Naidji
 **Date:** 2026-11-28
 **Status:** Phases 1–3 done (shell, navigation, Home, Jobs, Candidates); phases 4–5 to do
