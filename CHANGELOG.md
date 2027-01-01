@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Profile page on phones: the form and the resume file field shrink to the screen width (with the new typeface the page was wider than narrow phones and failed the CI mobile checks).
 
 ### Added
+- Project overview (`docs/project-overview.md`): purpose, stack, what works, what is missing, scope and next steps; linked from the README.
 - Recruiters and admins can change their first and last name in Settings (`PATCH /api/v1/settings/name`, `docs/employer-portal.md`).
 - "Continue with Google / Microsoft / Apple / LinkedIn" buttons on the Log in and Sign up pages, display only for now (`docs/sign-up.md`).
 - Candidate profile photo upload (`POST`/`DELETE /api/v1/candidates/me/photo`), stored as a private file; recruiters who received an application can see it.
