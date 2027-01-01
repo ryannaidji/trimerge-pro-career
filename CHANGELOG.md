@@ -44,6 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Profile page on phones: the form and the resume file field shrink to the screen width (with the new typeface the page was wider than narrow phones and failed the CI mobile checks).
 
 ### Added
+- Project overview: feature checklist against the assignment (done, partly done, next steps) and how the scope changed over time (`docs/project-overview.md`).
+- Project overview: Azure deployment plan (GitHub Container Registry, Azure services, configuration, emails with Azure Communication Services, LLM on Azure OpenAI for the AI ranking, admin access) (`docs/project-overview.md`).
 - Project overview (`docs/project-overview.md`): purpose, stack, what works, what is missing, scope and next steps; linked from the README.
 - Recruiters and admins can change their first and last name in Settings (`PATCH /api/v1/settings/name`, `docs/employer-portal.md`).
 - "Continue with Google / Microsoft / Apple / LinkedIn" buttons on the Log in and Sign up pages, display only for now (`docs/sign-up.md`).
