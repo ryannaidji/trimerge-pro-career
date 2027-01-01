@@ -64,7 +64,7 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
             </ul>
           </nav>
           <div className="emp-topbar-actions">
-            <Link href="/employer/jobs/new" className={`emp-post-btn${createActive ? " is-active" : ""}`} aria-current={createActive ? "page" : undefined}>
+            <Link href="/employer/jobs/new" className={`emp-post-btn${createActive ? " is-active" : ""}`} aria-label="Post a job" aria-current={createActive ? "page" : undefined}>
               <Plus size={17} aria-hidden /> <span className="emp-post-label">Post a job</span>
             </Link>
             <TopMenu id="employer-help-menu" label="Help" icon={<CircleHelp size={19} aria-hidden />}>

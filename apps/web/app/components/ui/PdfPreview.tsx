@@ -20,10 +20,12 @@ export default function PdfPreview({ data, label, thumbnail = false }: { data: A
 
     (async () => {
       try {
-        const pdfjs = await import("pdfjs-dist");
+        // Legacy build: the standard build needs very recent browser features
+        // (Map.getOrInsertComputed, Math.sumPrecise) that older Chrome and Safari lack
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         // One worker for the whole app, bundled with the site (CSP: worker from 'self')
         if (!pdfjs.GlobalWorkerOptions.workerPort) {
-          pdfjs.GlobalWorkerOptions.workerPort = new Worker(new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
+          pdfjs.GlobalWorkerOptions.workerPort = new Worker(new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
         }
         // PDF.js takes ownership of the buffer it is given: pass a copy
         const task = pdfjs.getDocument({ data: data.slice(0) });

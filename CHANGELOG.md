@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - TriMerge-only wording: the "For TriMerge recruiters" page (was "For Employers"), the home page sections, the README and other texts now describe the careers site of TriMerge, where the TriMerge HR team posts openings and reviews applications, not a job board for other companies.
 
 ### Fixed
+- Resume preview on the Profile page stayed blank in browsers older than about a year (Chrome 131, older Safari): it now uses the PDF.js legacy build, which supports them.
+- Recruiter portal on phones: the "Post a job" button, shown as an icon only, now has an accessible name.
 - Admin dashboard on phones: wide tables scroll inside their card instead of widening the page.
 - Profile page on phones: the form and the resume file field shrink to the screen width (with the new typeface the page was wider than narrow phones and failed the CI mobile checks).
 
