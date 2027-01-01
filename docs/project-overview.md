@@ -52,8 +52,8 @@ within 3 weeks).
 |---|---|---|
 | 1 | Screening answers | Candidates answer, but the API does not save the answers (no database column), so recruiters cannot see or filter on them. No automatic question suggestions yet. |
 | 2 | Job-posting gaps | Missing: hide the address, "Other" benefit with free text, required / preferred per question; several job types at once to confirm. |
-| 3 | Interview invitations and scheduling | Not built (email invitation, `.ics` calendar invite, self-scheduling page). |
-| 4 | AI interview avatar | Only a standalone Colab prototype, outside this repository; not connected to the site. |
+| 3 | Interview invitations and scheduling | **Next step** (email invitation, `.ics` calendar invite, self-scheduling page). |
+| 4 | AI interview avatar | **Next step**. A standalone Colab prototype exists outside this repository; not connected to the site yet. |
 | 5 | AI match score | Code ready, but off until an AI provider and budget are chosen. |
 
 ### Technical debt and risks
@@ -75,7 +75,8 @@ within 3 weeks).
 
 ## 5. Scope
 
-**Original assignment:**
+**Original assignment** (`INSTRUCTIONS.md`, Oct 22 – Oct 30, 2026): finish the existing platform as a launch-ready
+MVP, building on the work already done rather than starting over:
 1. Review the existing website and development environment.
 2. Test the candidate, employer and administrator workflows.
 3. Fix incomplete features and technical issues.
@@ -86,15 +87,118 @@ within 3 weeks).
 Constraints: no purchases, no recurring subscriptions, no major architecture change and no live deployment without
 approval.
 
-**Extended by the client (Nov 13, 2026):** an Indeed replacement, with screening questions on every job, an AI
-match score with the top 5 visible at login, a resume database with recommendations, automatic interview
-invitations, and an AI avatar for first-round interviews. Possibly a paid product for other employers later.
+### How the scope changed over time
 
-## 6. Recommended next steps
+The scope of the project changed a lot along the way. It started as "finish and stabilize the existing MVP" and
+grew, step by step, into "build TriMerge's own recruiting platform to replace Indeed". Features were added
+gradually, as the client saw the platform and gave feedback:
+
+| When | What changed |
+|---|---|
+| Oct 22 – 30, 2026 | Original assignment: review, fix and test the existing site; security, privacy, accessibility; low-cost AI ideas; launch plan. |
+| Oct 23 | Preliminary assessment of the public website (no code access yet); access to the code requested. |
+| Oct 28 – Nov 4 | Local MVP delivered: Docker stack, CI/CD, defects fixed, all five user workflows tested, legal pages, offline help assistant, rule-based resume pre-fill, talent search, job description assistant. |
+| Nov 13 | Demo to the client. New goal: **replace Indeed**. New requests: screening questions on every job, AI match score with the top 5 at login, resume database with recommendations, automatic interview invitations, AI interview avatar, possibly a paid product for other employers later. |
+| Nov – Dec | Recruiter portal rebuilt in phases (shell, jobs table, candidates pipeline, candidate page), job-post wizard, **TriMerge-only** decision (recruiter accounts by invitation, no company profiles), AI ranking with a swappable LLM. |
+| Dec | TriMerge brand redesign, new candidate onboarding and profile, job search filters, database moved from MongoDB to PostgreSQL, Azure environment planned. |
+| Jan 1, 2027 | All work merged into one branch and shared with the TriMerge team (`trimergepro-career`) for review and deployment. |
+
+Because features were added one at a time, some parts were built differently from the original assignment (for
+example employer sign-up became invitation-only), and the newest requests are the ones still planned as next steps.
+
+## 6. Feature checklist (against `INSTRUCTIONS.md`)
+
+Checked in the code on 2027-01-01. ✅ done · 🟡 partly done or built differently · ⏭️ next step · ❌ not done
+
+### Candidates
+
+| Feature | Status | Details |
+|---|---|---|
+| Registration and login | ✅ | Sign-up, email verification, login, forgot and change password, session expiry |
+| Profile and account management | ✅ | Five-step onboarding wizard, profile (photo, phone, location, work authorization, work history), account deletion |
+| Resume upload and documents | ✅ | PDF / DOCX upload, file type checked by content, private downloads, in-page preview, replace |
+| Job search and filters | ✅ | Live search; pay, distance, job type, level, date posted, sector; location autocomplete |
+| Job applications | 🟡 | Apply, duplicates refused, "My jobs" with real statuses; screening answers not saved yet |
+| Relevant opportunities | ✅ | Recommended jobs, saved jobs |
+
+### Employers (TriMerge recruiters)
+
+| Feature | Status | Details |
+|---|---|---|
+| Registration and login | 🟡 | Built differently on purpose: accounts by admin invitation only (TriMerge-only platform), no public employer sign-up |
+| Profile and company information | 🟡 | Recruiters edit their name; no company profile, since there is one company (TriMerge) |
+| Create, edit and manage job postings | 🟡 | Job-post wizard, edit, close, delete, jobs table with filters, counts and private tags; missing: hide the address, "Other" benefit, required / preferred questions |
+| View and manage applicants | ✅ | Pipeline (New → Hired), candidate page with resume / application / profile tabs, private marks, stage changes |
+| Account features | ✅ | Settings, password, top bar with Help and Notifications |
+| Interviews page | ⏭️ | Next step: the page exists and shows "coming soon" |
+| Analytics page | ⏭️ | Next step: the page exists and shows "coming soon" |
+
+### Administrator
+
+| Feature | Status | Details |
+|---|---|---|
+| Admin access and dashboard | ✅ | `/admin`, admin role only |
+| Manage candidates, employers and jobs | ✅ | Search, suspend / reactivate users, close jobs, invite recruiters |
+| Permissions and account controls | ✅ | Role checks on every page and API route; suspended users are signed out |
+
+### Design and user experience
+
+| Area | Status | Details |
+|---|---|---|
+| Layout and navigation | ✅ | Top bar by account type, new recruiter portal |
+| Mobile and tablet | ✅ | Tested at 375 and 768 px, on Pixel 7 and iPhone 14 screens, no sideways scrolling |
+| Registration and login | ✅ | One-card log-in and sign-up |
+| Forms and instructions | ✅ | Onboarding wizard, phone formatting, clear errors |
+| Job search and applying | ✅ | Job-board layout (list and details) |
+| Branding and typography | ✅ | TriMerge navy and gold, Plus Jakarta Sans |
+| Error messages and notifications | ✅ | Accessible messages that stay on screen |
+| Performance | 🟡 | Lighthouse 100 on 10 public pages (Nov 4, before the redesign); to measure again |
+
+### AI in the platform
+
+| Feature | Status | Details |
+|---|---|---|
+| Resume parsing and profile help | ✅ | Rule-based pre-fill in onboarding (no paid AI) |
+| Job description help | ✅ | Rule-based job description assistant |
+| Candidate search and skill matching | ✅ | Talent search by skill, "Find candidates" with a fit score |
+| AI ranking of applicants | 🟡 | Built (Top 5 / 10 / 20, % match, summary); off until an AI provider and budget are chosen |
+| Recommendations | ✅ | Jobs for candidates, past applicants for recruiters (rule-based) |
+| Help assistant ("Ask TriMerge") | ✅ | Works offline from an FAQ |
+| Recruiting workflow automation (interview invitations and scheduling) | ⏭️ | Next step |
+| AI interview avatar | ⏭️ | Next step (Colab prototype exists outside this repository) |
+| Human judgment, privacy, fairness | ✅ | Scores are advisory, no data sent outside by default, monthly spending cap |
+
+### Security, privacy and accessibility
+
+| Item | Status | Details |
+|---|---|---|
+| Authentication and permissions | ✅ | Role checks, refresh tokens revoked at log-out |
+| Protection of candidate data | ✅ | Private resumes, talent-search opt-out |
+| Secure file uploads and storage | 🟡 | Secure checks done; storage is local only until deployment |
+| Form validation and website security | ✅ | Zod validation, security headers, secret scanning in CI |
+| API keys and credentials | ✅ | [secrets.md](secrets.md) |
+| Backup and recovery | 🟡 | Procedure in [backup-and-recovery.md](backup-and-recovery.md); no automatic backups until deployment |
+| Accessibility | ✅ | axe (WCAG 2.1 AA) in CI on every page, keyboard focus, contrast |
+| Tokens in `localStorage` (D21) | ❌ | Open risk; fix (httpOnly cookies) needs approval |
+| Privacy Policy, Terms of Use, Accessibility Statement, EEO Statement | 🟡 | All four pages exist and use careers@trimergeconsulting.com; review by TriMerge still needed |
+
+### Testing and delivery
+
+| Item | Status | Details |
+|---|---|---|
+| The five user workflows | ✅ | Workflow script and browser tests |
+| Desktop and mobile, several browsers | 🟡 | Chrome desktop and mobile in CI on every push (135 tests passing); Edge, Firefox and Safari last run Nov 4 |
+| Demo, final report, test results, issues, security review, AI recommendations | ✅ | [demo-script.md](demo-script.md), [final-report.md](final-report.md), [testing-results.md](testing-results.md), [issues.md](issues.md), [security-review.md](security-review.md), [ai.md](ai.md) (report and test results to refresh) |
+| Technical documentation | ✅ | About 30 documents in `docs/`, README, CHANGELOG |
+| Launch readiness | 🟡 | [launch-plan.md](launch-plan.md); public launch waits for hosting, real email and storage, D21 and the legal review |
+| Social login (Google, Microsoft, Apple, LinkedIn) | ❌ | Buttons shown, not connected |
+
+## 7. Recommended next steps
 
 1. Save and show screening answers, and finish the job-posting gaps (quick wins the client asked for).
 2. Get the client's decision on the AI provider (Claude Haiku: a few cents per job; Groq or Ollama: free) and turn
    on the AI ranking.
 3. Build the Azure environment and switch email and file storage to real providers.
-4. Build interview invitations and scheduling, then connect the AI avatar.
-5. Fix D21 (tokens in httpOnly cookies) before launch.
+4. Recruiting automation: interview invitations and scheduling, then the Interviews and Analytics pages.
+5. Connect the AI interview avatar to the site.
+6. Fix D21 (tokens in httpOnly cookies) before launch.
