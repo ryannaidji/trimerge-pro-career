@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Single-branch workflow: every branch was merged into `main`, which is now the only long-lived branch; `dev` and the old feature branches were deleted. Work happens on short-lived `feat/*` / `fix/*` branches from `main` (README, `docs/docker-and-ci-cd.md`, CI triggers).
+
 - Log in and Sign up: one wider card with the "Continue with" buttons on the left and the form on the right, split by a vertical "or" line (stacked on screens under 760 px).
 - Find jobs: "No jobs found." and "Clear search and filters" are centered on the page instead of sitting in the left column.
 - Home page redesign: the navy banner with the logo pattern (same as Find jobs) holds the search, popular searches as links, and the large full-width team photo shown whole (no cropping), with the search over it from 1100 px and under it on smaller screens; below, on the logo backdrop, "How it works", "Explore jobs by sector" (all 12 sectors, each opening Find jobs filtered to it) and "Why TriMergePRO Careers". Find jobs reads a new `?sector=` link parameter.

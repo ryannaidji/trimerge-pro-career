@@ -57,14 +57,13 @@ See `apps/api/.env.example` for the required variables (PostgreSQL `DATABASE_URL
 
 | Branch | Purpose |
 |---|---|
-| `main` | Production. Protected — changes only through pull requests from `dev`. |
-| `dev` | Integration. Feature branches are merged here via pull request. |
-| `feat/*`, `fix/*` | Short-lived work branches created from `dev`. |
+| `main` | The only long-lived branch. Changes only through pull requests. |
+| `feat/*`, `fix/*` | Short-lived work branches created from `main`, deleted once merged. |
 
 ```bash
-git switch dev && git pull
+git switch main && git pull
 git switch -c feat/my-feature
-# commit, then push and open a pull request into dev
+# commit, then push and open a pull request into main
 git push -u origin feat/my-feature
 ```
 
@@ -78,7 +77,7 @@ The frontend deploys to Netlify (`apps/web/netlify.toml`):
 
 - Base directory: `apps/web`
 - Production branch: `main`
-- Branch deploys: `dev` (staging); deploy previews for pull requests
+- Deploy previews for pull requests (staging)
 
 ## Documentation
 

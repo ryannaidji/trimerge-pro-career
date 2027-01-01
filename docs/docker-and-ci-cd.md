@@ -68,7 +68,7 @@ Result: **19/19 API tests pass**, the frontend typechecks and builds, and the Do
 
 ### CI — `.github/workflows/ci.yml`
 
-Runs on every push to `main`, `dev`, `feat/**`, `fix/**` and on pull requests to `main` and `dev`.
+Runs on every push to `main`, `feat/**`, `fix/**` and on pull requests to `main`.
 
 | Job | Steps |
 |---|---|
@@ -90,4 +90,4 @@ Runs on push to `main`, on `v*` tags, or manually.
 
 ### Recommended branch protection
 
-Once CI has run once, require the `API · test & build` and `Web · lint & build` checks on `main` and `dev`.
+Once CI has run once, require the `API · test & build` and `Web · lint & build` checks on `main`.
