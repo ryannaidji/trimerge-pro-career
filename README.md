@@ -81,6 +81,7 @@ The frontend deploys to Netlify (`apps/web/netlify.toml`):
 
 ## Documentation
 
+- [Project overview](docs/project-overview.md): what the project is, what works, what is missing, scope
 - [MVP launch plan](docs/launch-plan.md)
 - [Docker and CI/CD](docs/docker-and-ci-cd.md)
 - [Project issues and milestones](https://github.com/ryannaidji/trimerge-pro-career/milestones)

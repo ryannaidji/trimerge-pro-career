@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Project overview (`docs/project-overview.md`): purpose, stack, what works, what is missing, scope and next steps; linked from the README.
+
 ### Changed
 
 - Single-branch workflow: every branch was merged into `main`, which is now the only long-lived branch; `dev` and the old feature branches were deleted. Work happens on short-lived `feat/*` / `fix/*` branches from `main` (README, `docs/docker-and-ci-cd.md`, CI triggers).
