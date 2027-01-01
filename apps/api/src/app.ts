@@ -89,8 +89,9 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     return;
   }
 
-  // Invalid MongoDB ObjectId in a URL parameter (e.g. /jobs/not-an-id)
-  if (err?.name === 'CastError') {
+  // A malformed id reached PostgreSQL (invalid uuid, code 22P02). Services check ids first; this is a safety net.
+  // Drizzle wraps driver errors, so the code can be on the error or on its cause.
+  if (err?.code === '22P02' || err?.cause?.code === '22P02') {
     res.status(400).json({ message: 'Invalid identifier' });
     return;
   }

@@ -71,7 +71,7 @@ Resulting layout:
 
 ```
 apps/
-  api/   backend (Express, MongoDB)
+  api/   backend (Express, PostgreSQL)
   web/   frontend (Next.js, Netlify)
 docs/
 README.md
@@ -83,7 +83,7 @@ CHANGELOG.md
 | Branch | Role |
 |---|---|
 | `main` | Production and default branch. Protected: changes through pull requests only, no force-push, no deletion. |
-| `dev` | Integration. Created from `main`. |
+| `dev` | Integration. Created from `main`. *(Removed on 2027-01-01: all work was merged into `main`, which is now the only long-lived branch.)* |
 | `feat/*`, `fix/*` | Work branches from `dev`, merged back into `dev` through pull requests. |
 
 No separate `test` branch: Netlify branch deploys of `dev` serve as staging, and every pull request gets a deploy preview.

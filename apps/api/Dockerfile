@@ -13,6 +13,8 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# SQL migrations, applied by the API at startup
+COPY drizzle ./drizzle
 RUN mkdir -p uploads && chown node:node uploads
 USER node
 EXPOSE 4000

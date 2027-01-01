@@ -8,6 +8,7 @@ type ApplyParams = {
   file?: File | null;          // cover letter PDF
   coverLetter?: string;        // cover letter text
   answers?: Record<string, string>;
+  isUsCitizen?: boolean;
 };
 
 export default function useApplyForJob() {
@@ -27,6 +28,7 @@ export default function useApplyForJob() {
       if (params.resumeFile) fd.append('resumeFile', params.resumeFile, params.resumeFile.name);
       if (params.file) fd.append('coverLetterFile', params.file, params.file.name);
       if (params.coverLetter) fd.append('coverLetter', params.coverLetter);
+      if (params.isUsCitizen !== undefined) fd.append('isUsCitizen', String(params.isUsCitizen));
       if (params.answers) fd.append('answers', JSON.stringify(params.answers));
 
       // authFetch renews an expired session instead of failing the application (#55)

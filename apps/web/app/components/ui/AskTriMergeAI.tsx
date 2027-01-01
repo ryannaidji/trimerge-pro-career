@@ -1,6 +1,7 @@
 "use client"
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Briefcase, FileText, HelpCircle, Search, Send, User as UserIcon, X } from 'lucide-react'
 import { useUser } from '@/contexts/userContext/userContext'
@@ -19,9 +20,23 @@ const nextId = () => {
   return messageId
 }
 
+// Other components (e.g. the employer portal top bar) open the assistant with this event
+const OPEN_EVENT = 'tm:open-ask-trimerge'
+export function openAskTriMerge() {
+  window.dispatchEvent(new Event(OPEN_EVENT))
+}
+
 export default function AskTriMergeAI() {
   const { state } = useUser()
+  const pathname = usePathname() ?? ''
+  // The employer portal has an "Ask TriMerge" button in its top bar, so the floating launcher is hidden there
+  const inEmployerPortal = pathname === '/employer' || pathname.startsWith('/employer/')
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const onOpen = () => setOpen(true)
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_EVENT, onOpen)
+  }, [])
   // The session is restored after the first render, so the default mode is derived, not stored
   const [pickedMode, setPickedMode] = useState<'Candidate' | 'Employer' | null>(null)
   const mode = pickedMode ?? (state.user?.accountType === 'EMPLOYER' ? 'Employer' : 'Candidate')
@@ -38,11 +53,13 @@ export default function AskTriMergeAI() {
 
   const candidateActions = [
     { href: '/browse-jobs', label: 'Find jobs', icon: Search, reply: "Great! You can search and filter every open role here." },
-    { href: '/personal-information/step-one', label: 'Resume help', icon: FileText, reply: 'Head here to upload your resume and credentials.' },
+    { href: '/profile', label: 'Resume help', icon: FileText, reply: 'Head here to upload your resume and credentials.' },
   ]
 
   const employerActions = [
-    { href: '/join-now?role=recruiter', label: 'Post jobs', icon: Briefcase, reply: 'Start here to create an employer account and post a position.' },
+    state.user?.accountType === 'EMPLOYER'
+      ? { href: '/employer/jobs/new', label: 'Post jobs', icon: Briefcase, reply: 'Create a job post here: start from a previous job or a brand new post.' }
+      : { href: '/employers', label: 'Post jobs', icon: Briefcase, reply: 'TriMerge recruiter accounts are created by invitation. Sign in if you have one, or ask careers@trimergeconsulting.com for access.' },
     { href: 'mailto:careers@trimergeconsulting.com', label: 'Hiring help', icon: HelpCircle, reply: 'Our team can help directly, reach out any time.' },
   ]
 
@@ -70,6 +87,8 @@ export default function AskTriMergeAI() {
     const match = findAnswer(trimmed)
     respond(trimmed, match.answer, match.link)
   }
+
+  if (inEmployerPortal && !open) return null
 
   return (
     <div style={{ position: 'fixed', right: '1.5rem', bottom: '1.5rem', zIndex: 500 }}>
@@ -102,7 +121,7 @@ export default function AskTriMergeAI() {
           <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation" style={{ display: 'grid', gap: '0.6rem', padding: '0.9rem 1.1rem', maxHeight: '16rem', overflowY: 'auto' }}>
             {messages.map((message) => (
               <div key={message.id} style={{ display: 'flex', flexDirection: 'column', alignItems: message.role === 'user' ? 'flex-end' : 'flex-start', gap: '0.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--tp-muted)', fontSize: '0.72rem', fontWeight: 700 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#475569', fontSize: '0.72rem', fontWeight: 700 }}>
                   {message.role === 'bot' ? <Bot size={12} /> : <UserIcon size={12} />}
                   {message.role === 'bot' ? 'TriMerge' : 'You'}
                 </div>
@@ -112,7 +131,7 @@ export default function AskTriMergeAI() {
                   borderRadius: '14px',
                   fontSize: '0.88rem',
                   lineHeight: 1.5,
-                  background: message.role === 'user' ? 'var(--tp-primary)' : 'rgba(29,78,216,0.07)',
+                  background: message.role === 'user' ? 'var(--tp-primary)' : 'rgba(27, 63, 139,0.07)',
                   color: message.role === 'user' ? 'white' : 'var(--tp-ink)',
                 }}>
                   {message.text}
@@ -125,7 +144,7 @@ export default function AskTriMergeAI() {
               </div>
             ))}
             {typing && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--tp-muted)', fontSize: '0.82rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#475569', fontSize: '0.82rem' }}>
                 <Bot size={12} /> TriMerge is typing&hellip;
               </div>
             )}
@@ -139,7 +158,7 @@ export default function AskTriMergeAI() {
                   key={action.label}
                   type="button"
                   onClick={() => onQuickAction(action)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.7rem', borderRadius: '999px', border: '1px solid rgba(29,78,216,0.18)', background: 'rgba(29,78,216,0.06)', color: 'var(--tp-primary)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.7rem', borderRadius: '999px', border: '1px solid rgba(27, 63, 139,0.18)', background: 'rgba(27, 63, 139,0.06)', color: 'var(--tp-primary)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
                 >
                   <Icon size={13} />
                   {action.label}
@@ -163,16 +182,18 @@ export default function AskTriMergeAI() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        className="tp-btn-primary"
-        aria-expanded={open}
-        style={{ borderRadius: '999px', padding: '0.9rem 1.25rem' }}
-      >
-        <Bot size={18} />
-        Ask TriMerge
-      </button>
+      {!inEmployerPortal && (
+        <button
+          type="button"
+          onClick={() => setOpen((current) => !current)}
+          className="tp-btn-primary"
+          aria-expanded={open}
+          style={{ borderRadius: '999px', padding: '0.9rem 1.25rem' }}
+        >
+          <Bot size={18} />
+          Ask TriMerge
+        </button>
+      )}
     </div>
   )
 }

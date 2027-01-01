@@ -13,8 +13,6 @@ import { handler as getJobs } from "@/functions/getJobs";
 import { handler as getJobsPublic } from "@/functions/getJobsPublic";
 import { handler as getUser } from "@/functions/getUser";
 import { handler as login } from "@/functions/login";
-import { handler as recruiterOnboardingStepThree } from "@/functions/recruiterOnboardingStepThree";
-import { handler as recruiterOnboardingStepTwo } from "@/functions/recruiterOnboardingStepTwo";
 import { handler as refreshToken } from "@/functions/refreshToken";
 import { handler as register } from "@/functions/register";
 import { handler as resendEmail } from "@/functions/resendEmail";
@@ -44,8 +42,6 @@ const handlers: Record<string, Handler> = {
   getJobsPublic,
   getUser,
   login,
-  recruiterOnboardingStepThree,
-  recruiterOnboardingStepTwo,
   refreshToken,
   register,
   resendEmail,

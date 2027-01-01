@@ -20,7 +20,7 @@ export function AuthShell({ eyebrow, title, subtitle, bullets = [], groupsIntro,
     <section style={{ padding: '2rem 0 5rem' }}>
       <div className="tp-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '1rem', alignItems: 'stretch' }}>
         <div className="auth-span-5" style={{ position: 'relative' }}>
-          <div className="tp-card tp-float" style={{ position: 'relative', overflow: 'hidden', minHeight: '100%', padding: '2rem', background: 'linear-gradient(160deg, #07172e 0%, #1d4ed8 100%)', color: 'white' }}>
+          <div className="tp-card tp-float" style={{ position: 'relative', overflow: 'hidden', minHeight: '100%', padding: '2rem', background: 'linear-gradient(160deg, #0b1f44 0%, #1b3f8b 100%)', color: 'white' }}>
             <div style={{ position: 'absolute', inset: 'auto -4rem -4rem auto', width: '16rem', height: '16rem', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', filter: 'blur(24px)' }} />
             <div style={{ position: 'relative', zIndex: 1, display: 'grid', gap: '1.15rem' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 0.9rem', borderRadius: '999px', background: 'rgba(255,255,255,0.1)', color: 'white', fontWeight: 800, width: 'fit-content' }}>

@@ -217,7 +217,7 @@ function RichTextArea({
       {/* Editable area with placeholder */}
       <div style={{ position: 'relative' }}>
         {isEmpty && placeholder && (
-          <div style={{ position: 'absolute', top: '0.85rem', left: '1rem', color: '#64748b', pointerEvents: 'none', fontSize: '1rem', lineHeight: 1.6, zIndex: 0 }}>
+          <div style={{ position: 'absolute', top: '0.85rem', left: '1rem', color: '#5b6475', pointerEvents: 'none', fontSize: '1rem', lineHeight: 1.6, zIndex: 0 }}>
             {placeholder}
           </div>
         )}
@@ -885,14 +885,14 @@ export function EmployerDashboard() {
             {!sidebarCollapsed && (
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{companyName}</div>
-                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{recruiterRole}</div>
+                <div style={{ fontSize: '0.72rem', color: '#5b6475', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{recruiterRole}</div>
               </div>
             )}
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              style={{ padding: '0.35rem', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b', display: 'grid', placeItems: 'center', flexShrink: 0 }}
+              style={{ padding: '0.35rem', borderRadius: '6px', border: 'none', background: 'transparent', cursor: 'pointer', color: '#5b6475', display: 'grid', placeItems: 'center', flexShrink: 0 }}
             >
               {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
             </button>
@@ -915,7 +915,7 @@ export function EmployerDashboard() {
                     padding: sidebarCollapsed ? '0.65rem' : '0.6rem 0.75rem',
                     marginBottom: '0.15rem', borderRadius: '8px', border: 'none',
                     background: isActive ? '#eff6ff' : 'transparent',
-                    color: isActive ? '#1d4ed8' : '#475569',
+                    color: isActive ? '#1b3f8b' : '#475569',
                     fontWeight: isActive ? 700 : 500,
                     fontSize: '0.875rem', cursor: 'pointer', textAlign: 'left',
                     whiteSpace: 'nowrap',
@@ -942,7 +942,7 @@ export function EmployerDashboard() {
                 <button
                   type="button"
                   onClick={() => { setCreateError(null); setShowCreateModal(true); }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', flexShrink: 0 }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 1rem', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', flexShrink: 0 }}
                 >
                   <Plus size={14} />
                   Post a Job
@@ -950,9 +950,9 @@ export function EmployerDashboard() {
               </div>
 
               {loadingJobs ? (
-                <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>Loading jobs...</div>
+                <div style={{ padding: '3rem', textAlign: 'center', color: '#5b6475' }}>Loading jobs...</div>
               ) : employerJobs.length === 0 ? (
-                <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)' }}>No employer jobs found yet.</div>
+                <div style={{ padding: '3rem', textAlign: 'center', color: '#5b6475', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)' }}>No employer jobs found yet.</div>
               ) : (
                 <div style={{ display: 'grid', gap: '0.55rem' }}>
                   {employerJobs.map((job, index) => {
@@ -974,7 +974,7 @@ export function EmployerDashboard() {
                               {job.status ?? 'OPEN'}
                             </span>
                           </div>
-                          <div style={{ color: '#64748b', marginTop: '0.2rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <div style={{ color: '#5b6475', marginTop: '0.2rem', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <span>{departmentLabel(job.department) || 'General'} · {job.location ?? 'Remote'}</span>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                               <span style={{ width: '3px', height: '3px', borderRadius: '999px', background: '#cbd5e1', display: 'inline-block' }} />
@@ -1001,7 +1001,7 @@ export function EmployerDashboard() {
                                 type="button"
                                 title="View applications"
                                 onClick={() => { setSelectedJobId(jobId); setActiveTab('applications'); }}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 600, padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#64748b', cursor: 'pointer' }}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 600, padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#5b6475', cursor: 'pointer' }}
                               >
                                 <Users size={12} />
                                 Applications
@@ -1020,7 +1020,7 @@ export function EmployerDashboard() {
                                 type="button"
                                 title="Edit job"
                                 onClick={() => openDraftForEdit(job)}
-                                style={{ padding: '0.38rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#64748b', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
+                                style={{ padding: '0.38rem', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.2)', background: '#f8fafc', color: '#5b6475', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
                               >
                                 <Pencil size={13} />
                               </button>
@@ -1047,10 +1047,10 @@ export function EmployerDashboard() {
           {activeTab === 'applications' && (
             <div className="am-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(15rem, 18rem) 1fr', gap: '1.25rem', alignItems: 'start' }}>
               <div style={{ position: 'sticky', top: '1rem' }}>
-                <p style={{ margin: '0 0 0.65rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Select a job</p>
+                <p style={{ margin: '0 0 0.65rem', fontSize: '0.75rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Select a job</p>
                 <div style={{ display: 'grid', gap: '0.45rem' }}>
                   {employerJobs.length === 0 ? (
-                    <div style={{ color: '#64748b', fontSize: '0.88rem' }}>No jobs available yet.</div>
+                    <div style={{ color: '#5b6475', fontSize: '0.88rem' }}>No jobs available yet.</div>
                   ) : employerJobs.map((job, index) => {
                     const jobId = String(job.id ?? job._id ?? `${index}`);
                     const isActive = selectedJobId ? selectedJobId === jobId : index === 0;
@@ -1064,8 +1064,8 @@ export function EmployerDashboard() {
                           textAlign: 'left',
                           padding: '0.75rem 0.9rem',
                           borderRadius: '10px',
-                          border: isActive ? '1px solid rgba(29,78,216,0.3)' : '1px solid rgba(148,163,184,0.15)',
-                          background: isActive ? 'rgba(29,78,216,0.06)' : 'white',
+                          border: isActive ? '1px solid rgba(27, 63, 139,0.3)' : '1px solid rgba(148,163,184,0.15)',
+                          background: isActive ? 'rgba(27, 63, 139,0.06)' : 'white',
                           cursor: 'pointer',
                         }}
                       >
@@ -1081,7 +1081,7 @@ export function EmployerDashboard() {
                 {selectedJob ? (
                   <CandidateOverviewClient jobId={String(selectedJob.id ?? selectedJob._id ?? '')} />
                 ) : (
-                  <div style={{ padding: '2rem', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)', color: '#64748b', fontSize: '0.9rem' }}>
+                  <div style={{ padding: '2rem', background: 'white', borderRadius: '14px', border: '1px solid rgba(148,163,184,0.15)', color: '#5b6475', fontSize: '0.9rem' }}>
                     Select a job on the left to load applicants.
                   </div>
                 )}
@@ -1120,14 +1120,14 @@ export function EmployerDashboard() {
                 {/* Left: identity + details */}
                 <div style={{ display: 'grid', gap: '1rem' }}>
                   <div style={{ padding: '1.25rem', background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)' }}>
-                    <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Identity</p>
+                    <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Identity</p>
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
                       {[
                         { label: 'Company name', editKey: 'companyName' as const, viewVal: companyName, editable: true },
                         { label: 'Role / title', editKey: 'yourRole' as const, viewVal: recruiterRole, editable: true },
                       ].map(({ label, editKey, viewVal, editable }) => (
                         <div key={label} style={{ display: 'grid', gap: '0.25rem' }}>
-                          <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>{label}</label>
+                          <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>{label}</label>
                           {isEditing && editable ? (
                             <input value={editForm[editKey]} onChange={(e) => setEditForm((p) => ({ ...p, [editKey]: e.target.value }))} placeholder={label} style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '0.92rem', fontFamily: 'inherit' }} />
                           ) : (
@@ -1136,21 +1136,21 @@ export function EmployerDashboard() {
                         </div>
                       ))}
                       <div style={{ display: 'grid', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Full name</label>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Full name</label>
                         <div style={{ fontSize: '0.92rem', color: '#475569' }}>{`${state.user?.profile?.firstName ?? ''} ${state.user?.profile?.lastName ?? ''}`.trim() || 'Unknown'}</div>
                       </div>
                       <div style={{ display: 'grid', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Email</label>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Email</label>
                         <div style={{ fontSize: '0.92rem', color: '#475569' }}>{state.user?.email ?? 'Unknown'}</div>
                       </div>
                     </div>
                   </div>
 
                   <div style={{ padding: '1.25rem', background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)' }}>
-                    <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Details</p>
+                    <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Details</p>
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
                       <div style={{ display: 'grid', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Website</label>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Website</label>
                         {isEditing ? (
                           <input value={editForm.companyWebsite} onChange={(e) => setEditForm((p) => ({ ...p, companyWebsite: e.target.value }))} placeholder="https://www.company.com" style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '0.92rem', fontFamily: 'inherit' }} />
                         ) : (
@@ -1158,7 +1158,7 @@ export function EmployerDashboard() {
                         )}
                       </div>
                       <div style={{ display: 'grid', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Industry</label>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Industry</label>
                         {isEditing ? (
                           <Select value={editForm.industry} onValueChange={(v) => setEditForm((p) => ({ ...p, industry: v }))} ariaLabel="Industry" placeholder="Select industry" options={COMPANY_INDUSTRY_OPTIONS.map((v) => ({ value: v, label: v }))} triggerClassName="tp-card" triggerStyle={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)' }} />
                         ) : (
@@ -1166,7 +1166,7 @@ export function EmployerDashboard() {
                         )}
                       </div>
                       <div style={{ display: 'grid', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Company size</label>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Company size</label>
                         {isEditing ? (
                           <Select value={editForm.companySize} onValueChange={(v) => setEditForm((p) => ({ ...p, companySize: v }))} ariaLabel="Company size" placeholder="Select company size" options={COMPANY_SIZE_OPTIONS.map((v) => ({ value: v, label: `${v} employees` }))} triggerClassName="tp-card" triggerStyle={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)' }} />
                         ) : (
@@ -1179,10 +1179,10 @@ export function EmployerDashboard() {
 
                 {/* Right: narrative */}
                 <div style={{ padding: '1.25rem', background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)' }}>
-                  <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>About</p>
+                  <p style={{ margin: '0 0 0.75rem', fontSize: '0.75rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>About</p>
                   <div style={{ display: 'grid', gap: '1rem' }}>
                     <div style={{ display: 'grid', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Company overview</label>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Company overview</label>
                       {isEditing ? (
                         <textarea value={editForm.companyOverview} onChange={(e) => setEditForm((p) => ({ ...p, companyOverview: e.target.value }))} placeholder="Describe your company..." rows={4} style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', resize: 'vertical', fontFamily: 'inherit', fontSize: '0.92rem' }} />
                       ) : (
@@ -1190,7 +1190,7 @@ export function EmployerDashboard() {
                       )}
                     </div>
                     <div style={{ display: 'grid', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Primary hiring needs</label>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Primary hiring needs</label>
                       {isEditing ? (
                         <input value={editForm.primaryHiringNeeds} onChange={(e) => setEditForm((p) => ({ ...p, primaryHiringNeeds: e.target.value }))} placeholder="e.g. Engineering, Design, Sales (comma-separated)" style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '0.92rem', fontFamily: 'inherit' }} />
                       ) : (
@@ -1198,13 +1198,13 @@ export function EmployerDashboard() {
                           {memoPrimaryHiringNeeds.length > 0 ? memoPrimaryHiringNeeds.map((need) => (
                             <span key={need} className="tp-chip" style={{ background: '#dbeafe', fontSize: '0.8rem' }}>{need}</span>
                           )) : (
-                            <span style={{ color: '#64748b', fontSize: '0.88rem' }}>No hiring needs added yet.</span>
+                            <span style={{ color: '#5b6475', fontSize: '0.88rem' }}>No hiring needs added yet.</span>
                           )}
                         </div>
                       )}
                     </div>
                     <div style={{ display: 'grid', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Benefits & opportunities</label>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5b6475' }}>Benefits & opportunities</label>
                       {isEditing ? (
                         <textarea value={editForm.benefitsAndOpportunities} onChange={(e) => setEditForm((p) => ({ ...p, benefitsAndOpportunities: e.target.value }))} placeholder="Describe benefits, perks, and what makes your company stand out..." rows={4} style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', resize: 'vertical', fontFamily: 'inherit', fontSize: '0.92rem' }} />
                       ) : (
@@ -1272,7 +1272,7 @@ export function EmployerDashboard() {
                 {/* Location: country → state → city */}
                 <div style={{ gridColumn: '1 / span 2', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <div style={{ gridColumn: '1 / span 2' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Country</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Country</label>
                     <select
                       value={editLocCountry}
                       onChange={(e) => { setEditLocCountry(e.target.value); setEditLocState(''); setEditCitiesForState(null); setEditLocCity(''); }}
@@ -1287,7 +1287,7 @@ export function EmployerDashboard() {
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>State / Province</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>State / Province</label>
                     {editStatesForCountry ? (
                       <select value={editLocState} onChange={(e) => setEditLocState(e.target.value)} style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '0.95rem', cursor: 'pointer' }}>
                         {editStatesForCountry.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -1299,7 +1299,7 @@ export function EmployerDashboard() {
 
                   {editStatesForCountry && (
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>City</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.3rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>City</label>
                       <input type="text" value={editLocCity} onChange={(e) => setEditLocCity(e.target.value)} placeholder="City (or Remote)" aria-label="City" style={{ width: '100%', padding: '0.75rem 0.9rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '0.95rem', cursor: 'pointer' }} />
                     </div>
                   )}
@@ -1354,7 +1354,7 @@ export function EmployerDashboard() {
           {/* Top bar */}
           <div className="jc-top" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 2.5rem', borderBottom: '1px solid rgba(148,163,184,0.12)', background: 'white', flexShrink: 0 }}>
             <div>
-              <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{companyName}</p>
+              <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{companyName}</p>
               <h1 style={{ margin: '0.1rem 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>
                 {editingDraftId ? (createForm.status === 'DRAFT' ? 'Edit Draft' : 'Edit Job') : 'Post a Job'}
               </h1>
@@ -1371,12 +1371,12 @@ export function EmployerDashboard() {
                 const done = i < createStep;
                 const active = i === createStep;
                 return (
-                  <div key={i} style={{ flex: 1, padding: '0.85rem 0.5rem 0', textAlign: 'center', borderBottom: active ? '2px solid #1d4ed8' : done ? '2px solid #86efac' : '2px solid transparent', transition: 'border-color 0.2s' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, borderRadius: '999px', background: done ? '#dcfce7' : active ? '#1d4ed8' : '#f1f5f9', color: done ? '#166534' : active ? 'white' : '#94a3b8', fontSize: '0.65rem', fontWeight: 800, marginBottom: '0.3rem' }}>
+                  <div key={i} style={{ flex: 1, padding: '0.85rem 0.5rem 0', textAlign: 'center', borderBottom: active ? '2px solid #1b3f8b' : done ? '2px solid #86efac' : '2px solid transparent', transition: 'border-color 0.2s' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, borderRadius: '999px', background: done ? '#dcfce7' : active ? '#1b3f8b' : '#f1f5f9', color: done ? '#166534' : active ? 'white' : '#94a3b8', fontSize: '0.65rem', fontWeight: 800, marginBottom: '0.3rem' }}>
                       {done ? '✓' : i + 1}
                     </div>
                     <div className="jc-step-label" style={{ fontSize: '0.72rem', fontWeight: active ? 700 : 500, color: active ? '#0f172a' : done ? '#166534' : '#94a3b8', whiteSpace: 'nowrap' }}>{step.label}</div>
-                    <div className="jc-step-hint" style={{ fontSize: '0.62rem', color: '#64748b', marginBottom: '0.6rem' }}>{step.hint}</div>
+                    <div className="jc-step-hint" style={{ fontSize: '0.62rem', color: '#5b6475', marginBottom: '0.6rem' }}>{step.hint}</div>
                   </div>
                 );
               })}
@@ -1391,15 +1391,15 @@ export function EmployerDashboard() {
               {createStep === 0 && (
                 <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                   <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>What role are you hiring for?</h2>
-                  <p style={{ margin: '0 0 1.75rem', color: '#64748b', fontSize: '0.92rem' }}>Start with the job title and basic classification.</p>
+                  <p style={{ margin: '0 0 1.75rem', color: '#5b6475', fontSize: '0.92rem' }}>Start with the job title and basic classification.</p>
                   <div style={{ display: 'grid', gap: '1.1rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Job title *</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Job title *</label>
                       <input value={createForm.title} onChange={(e) => setCreateForm((p) => ({ ...p, title: e.target.value }))} placeholder="e.g. Senior Software Engineer" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Department</label>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Department</label>
                         <select value={createForm.department} onChange={(e) => setCreateForm((p) => ({ ...p, department: e.target.value }))} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '1rem', cursor: 'pointer' }}>
                           {JOB_DEPARTMENTS.map((d) => (
                             <option key={d.value} value={d.value}>{d.label}</option>
@@ -1407,7 +1407,7 @@ export function EmployerDashboard() {
                         </select>
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Employment type</label>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Employment type</label>
                         <select value={createForm.employmentType} onChange={(e) => setCreateForm((p) => ({ ...p, employmentType: e.target.value }))} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '1rem', cursor: 'pointer' }}>
                           <option value="FULL_TIME">Full time</option>
                           <option value="PART_TIME">Part time</option>
@@ -1417,7 +1417,7 @@ export function EmployerDashboard() {
                       </div>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Work arrangement</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Work arrangement</label>
                       <div style={{ display: 'flex', gap: '0.6rem' }}>
                         {[
                           { value: 'ONSITE', label: 'Onsite' },
@@ -1432,9 +1432,9 @@ export function EmployerDashboard() {
                               flex: 1,
                               padding: '0.7rem 0.5rem',
                               borderRadius: '10px',
-                              border: createForm.workArrangement === value ? '2px solid #1d4ed8' : '1px solid rgba(148,163,184,0.25)',
-                              background: createForm.workArrangement === value ? 'rgba(29,78,216,0.06)' : 'white',
-                              color: createForm.workArrangement === value ? '#1d4ed8' : '#64748b',
+                              border: createForm.workArrangement === value ? '2px solid #1b3f8b' : '1px solid rgba(148,163,184,0.25)',
+                              background: createForm.workArrangement === value ? 'rgba(27, 63, 139,0.06)' : 'white',
+                              color: createForm.workArrangement === value ? '#1b3f8b' : '#5b6475',
                               fontWeight: createForm.workArrangement === value ? 700 : 500,
                               fontSize: '0.88rem',
                               cursor: 'pointer',
@@ -1447,7 +1447,7 @@ export function EmployerDashboard() {
                       </div>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Work schedule</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Work schedule</label>
                       <select
                         value={createForm.workSchedule}
                         onChange={(e) => setCreateForm((p) => ({ ...p, workSchedule: e.target.value }))}
@@ -1470,10 +1470,10 @@ export function EmployerDashboard() {
               {createStep === 1 && (
                 <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                   <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Where is the role located?</h2>
-                  <p style={{ margin: '0 0 1.75rem', color: '#64748b', fontSize: '0.92rem' }}>Select the country, state, and city for this position.</p>
+                  <p style={{ margin: '0 0 1.75rem', color: '#5b6475', fontSize: '0.92rem' }}>Select the country, state, and city for this position.</p>
                   <div style={{ display: 'grid', gap: '1.1rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Country</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Country</label>
                       <select value={locationCountry} onChange={(e) => { setLocationCountry(e.target.value); setLocationState(''); setCitiesForState(null); setLocationCity(''); }} disabled={countriesLoading} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '1rem', cursor: 'pointer' }}>
                         {countriesLoading && <option>Loading countries…</option>}
                         {(countriesData ?? FALLBACK_COUNTRIES).map((c) => <option key={c.country} value={c.country}>{c.country}</option>)}
@@ -1481,7 +1481,7 @@ export function EmployerDashboard() {
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>State / Province</label>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>State / Province</label>
                         {statesForCountry ? (
                           <select value={locationState} onChange={(e) => setLocationState(e.target.value)} style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '1rem', cursor: 'pointer' }}>
                             {statesForCountry.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -1492,7 +1492,7 @@ export function EmployerDashboard() {
                       </div>
                       {statesForCountry && (
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>City</label>
+                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>City</label>
                           <input type="text" value={locationCity} onChange={(e) => setLocationCity(e.target.value)} placeholder="City (or Remote)" aria-label="City" style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'white', fontSize: '1rem', cursor: 'pointer' }} />
                         </div>
                       )}
@@ -1505,10 +1505,10 @@ export function EmployerDashboard() {
               {createStep === 2 && (
                 <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                   <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>What&apos;s the compensation?</h2>
-                  <p style={{ margin: '0 0 1.75rem', color: '#64748b', fontSize: '0.92rem' }}>Choose how you want to display compensation, then enter the range.</p>
+                  <p style={{ margin: '0 0 1.75rem', color: '#5b6475', fontSize: '0.92rem' }}>Choose how you want to display compensation, then enter the range.</p>
                   <div style={{ display: 'grid', gap: '1.4rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Salary type</label>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Salary type</label>
                       <div style={{ display: 'flex', gap: '0.6rem' }}>
                         {[
                           { value: 'ANNUAL', label: 'Annual' },
@@ -1523,9 +1523,9 @@ export function EmployerDashboard() {
                               flex: 1,
                               padding: '0.7rem 0.5rem',
                               borderRadius: '10px',
-                              border: createForm.salaryType === value ? '2px solid #1d4ed8' : '1px solid rgba(148,163,184,0.25)',
-                              background: createForm.salaryType === value ? 'rgba(29,78,216,0.06)' : 'white',
-                              color: createForm.salaryType === value ? '#1d4ed8' : '#64748b',
+                              border: createForm.salaryType === value ? '2px solid #1b3f8b' : '1px solid rgba(148,163,184,0.25)',
+                              background: createForm.salaryType === value ? 'rgba(27, 63, 139,0.06)' : 'white',
+                              color: createForm.salaryType === value ? '#1b3f8b' : '#5b6475',
                               fontWeight: createForm.salaryType === value ? 700 : 500,
                               fontSize: '0.88rem',
                               cursor: 'pointer',
@@ -1540,19 +1540,19 @@ export function EmployerDashboard() {
 
                     {createForm.salaryType !== 'HOURLY' && (
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Annual salary range</label>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Annual salary range</label>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginBottom: '0.35rem' }}>Minimum</label>
+                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#5b6475', marginBottom: '0.35rem' }}>Minimum</label>
                             <div style={{ position: 'relative' }}>
-                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
+                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#5b6475', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
                               <input type="number" value={createForm.salaryMin} onChange={(e) => setCreateForm((p) => ({ ...p, salaryMin: e.target.value }))} placeholder="e.g. 145000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem 0.85rem 1.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                             </div>
                           </div>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginBottom: '0.35rem' }}>Maximum</label>
+                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#5b6475', marginBottom: '0.35rem' }}>Maximum</label>
                             <div style={{ position: 'relative' }}>
-                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
+                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#5b6475', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
                               <input type="number" value={createForm.salaryMax} onChange={(e) => setCreateForm((p) => ({ ...p, salaryMax: e.target.value }))} placeholder="e.g. 175000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem 0.85rem 1.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                             </div>
                           </div>
@@ -1567,19 +1567,19 @@ export function EmployerDashboard() {
 
                     {createForm.salaryType !== 'ANNUAL' && (
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Hourly rate range</label>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.55rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Hourly rate range</label>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginBottom: '0.35rem' }}>Minimum</label>
+                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#5b6475', marginBottom: '0.35rem' }}>Minimum</label>
                             <div style={{ position: 'relative' }}>
-                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
+                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#5b6475', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
                               <input type="number" value={createForm.hourlyMin} onChange={(e) => setCreateForm((p) => ({ ...p, hourlyMin: e.target.value }))} placeholder="e.g. 70" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem 0.85rem 1.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                             </div>
                           </div>
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginBottom: '0.35rem' }}>Maximum</label>
+                            <label style={{ display: 'block', fontSize: '0.72rem', color: '#5b6475', marginBottom: '0.35rem' }}>Maximum</label>
                             <div style={{ position: 'relative' }}>
-                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
+                              <span style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: '#5b6475', fontWeight: 600, fontSize: '0.95rem' }}>$</span>
                               <input type="number" value={createForm.hourlyMax} onChange={(e) => setCreateForm((p) => ({ ...p, hourlyMax: e.target.value }))} placeholder="e.g. 85" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem 0.85rem 1.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                             </div>
                           </div>
@@ -1599,7 +1599,7 @@ export function EmployerDashboard() {
               {createStep === 3 && (
                 <div style={{ background: 'white', borderRadius: '20px', padding: '2rem 2.5rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                   <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Describe the role</h2>
-                  <p style={{ margin: '0 0 1.75rem', color: '#64748b', fontSize: '0.92rem' }}>Fill in each section to give candidates a clear picture of the opportunity. Use the toolbar to bold key points, add bullet lists, or structure with paragraphs.</p>
+                  <p style={{ margin: '0 0 1.75rem', color: '#5b6475', fontSize: '0.92rem' }}>Fill in each section to give candidates a clear picture of the opportunity. Use the toolbar to bold key points, add bullet lists, or structure with paragraphs.</p>
 
                   {/* Job description assistant (#40): free template draft + inclusive-language check, no AI */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', margin: '-0.75rem 0 1.5rem' }}>
@@ -1620,7 +1620,7 @@ export function EmployerDashboard() {
                     >
                       Draft from job title
                     </button>
-                    <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Fills only empty sections with a starting point. Review and edit before posting.</span>
+                    <span style={{ color: '#5b6475', fontSize: '0.85rem' }}>Fills only empty sections with a starting point. Review and edit before posting.</span>
                   </div>
                   {(() => {
                     const issues = checkInclusiveLanguage([createForm.title, createForm.positionSummary, createForm.keyResponsibilities, createForm.minQualifications, createForm.preferredQualifications].join(' '));
@@ -1638,7 +1638,7 @@ export function EmployerDashboard() {
 
                   {/* Top row: Position Summary full-width */}
                   <div style={{ marginBottom: '1.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Position Summary *</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Position Summary *</label>
                     <RichTextArea
                       value={createForm.positionSummary}
                       onChange={(html) => setCreateForm((p) => ({ ...p, positionSummary: html }))}
@@ -1649,7 +1649,7 @@ export function EmployerDashboard() {
 
                   {/* Middle row: Key Responsibilities full-width */}
                   <div style={{ marginBottom: '1.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Key Responsibilities</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Key Responsibilities</label>
                     <RichTextArea
                       value={createForm.keyResponsibilities}
                       onChange={(html) => setCreateForm((p) => ({ ...p, keyResponsibilities: html }))}
@@ -1660,7 +1660,7 @@ export function EmployerDashboard() {
 
                   {/* Minimum Qualifications */}
                   <div style={{ marginBottom: '1.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Minimum Qualifications</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Minimum Qualifications</label>
                     <RichTextArea
                       value={createForm.minQualifications}
                       onChange={(html) => setCreateForm((p) => ({ ...p, minQualifications: html }))}
@@ -1671,7 +1671,7 @@ export function EmployerDashboard() {
 
                   {/* Preferred Qualifications */}
                   <div style={{ marginBottom: '1.5rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Preferred Qualifications</label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Preferred Qualifications</label>
                     <RichTextArea
                       value={createForm.preferredQualifications}
                       onChange={(html) => setCreateForm((p) => ({ ...p, preferredQualifications: html }))}
@@ -1682,7 +1682,7 @@ export function EmployerDashboard() {
 
                   {/* Skills */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Skills <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(comma-separated)</span></label>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5b6475', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Skills <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(comma-separated)</span></label>
                     <input value={createForm.skills} onChange={(e) => setCreateForm((p) => ({ ...p, skills: e.target.value }))} placeholder="e.g. React, TypeScript, Node.js" style={{ width: '100%', boxSizing: 'border-box', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', fontSize: '1rem', fontFamily: 'inherit' }} />
                   </div>
                 </div>
@@ -1693,13 +1693,13 @@ export function EmployerDashboard() {
                 <div style={{ display: 'grid', gap: '1rem' }}>
                   <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                     <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Application Screening Questions</h2>
-                    <p style={{ margin: '0', color: '#64748b', fontSize: '0.92rem' }}>Toggle the questions you want candidates to answer when applying. All are optional — only enable what&apos;s relevant to this role.</p>
+                    <p style={{ margin: '0', color: '#5b6475', fontSize: '0.92rem' }}>Toggle the questions you want candidates to answer when applying. All are optional — only enable what&apos;s relevant to this role.</p>
                   </div>
 
                   {QUESTION_GROUPS.map((group) => (
                     <div key={group.title} style={{ background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)', overflow: 'hidden' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.9rem 1.5rem', borderBottom: '1px solid rgba(148,163,184,0.1)', background: '#f8fafc' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{group.title}</span>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{group.title}</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -1710,7 +1710,7 @@ export function EmployerDashboard() {
                               return next;
                             });
                           }}
-                          style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1d4ed8', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                          style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1b3f8b', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                         >
                           {group.questions.every((q) => enabledQuestions[q.id]) ? 'Deselect all' : 'Select all'}
                         </button>
@@ -1719,19 +1719,19 @@ export function EmployerDashboard() {
                         {group.questions.map((q, qi) => (
                           <label
                             key={q.id}
-                            style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', padding: '1rem 1.5rem', cursor: 'pointer', borderTop: qi > 0 ? '1px solid rgba(148,163,184,0.08)' : undefined, background: enabledQuestions[q.id] ? 'rgba(29,78,216,0.03)' : 'white', transition: 'background 0.15s' }}
+                            style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', padding: '1rem 1.5rem', cursor: 'pointer', borderTop: qi > 0 ? '1px solid rgba(148,163,184,0.08)' : undefined, background: enabledQuestions[q.id] ? 'rgba(27, 63, 139,0.03)' : 'white', transition: 'background 0.15s' }}
                           >
                             <div style={{ position: 'relative', flexShrink: 0, marginTop: '0.15rem' }}>
                               <input
                                 type="checkbox"
                                 checked={!!enabledQuestions[q.id]}
                                 onChange={(e) => setEnabledQuestions((prev) => ({ ...prev, [q.id]: e.target.checked }))}
-                                style={{ width: 18, height: 18, accentColor: '#1d4ed8', cursor: 'pointer' }}
+                                style={{ width: 18, height: 18, accentColor: '#1b3f8b', cursor: 'pointer' }}
                               />
                             </div>
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontSize: '0.9rem', fontWeight: enabledQuestions[q.id] ? 600 : 400, color: '#0f172a', lineHeight: 1.45 }}>{q.label}</div>
-                              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>{q.hint}</div>
+                              <div style={{ fontSize: '0.75rem', color: '#5b6475', marginTop: '0.2rem' }}>{q.hint}</div>
                             </div>
                           </label>
                         ))}
@@ -1761,7 +1761,7 @@ export function EmployerDashboard() {
                           />
                           <div>
                             <div style={{ fontSize: '0.9rem', fontWeight: enabledQuestions[q.id] ? 600 : 400, color: '#0f172a', lineHeight: 1.45 }}>{q.label} <span style={{ fontWeight: 400, color: '#d97706', fontSize: '0.78rem' }}>(Voluntary — not used in hiring decisions)</span></div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>{q.hint}</div>
+                            <div style={{ fontSize: '0.75rem', color: '#5b6475', marginTop: '0.2rem' }}>{q.hint}</div>
                           </div>
                         </label>
                       ))}
@@ -1775,13 +1775,13 @@ export function EmployerDashboard() {
                 <div style={{ display: 'grid', gap: '1rem' }}>
                   <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                     <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Benefits &amp; Perks</h2>
-                    <p style={{ margin: 0, color: '#64748b', fontSize: '0.92rem' }}>Select all benefits offered for this position. These will be shown to candidates on the job listing.</p>
+                    <p style={{ margin: 0, color: '#5b6475', fontSize: '0.92rem' }}>Select all benefits offered for this position. These will be shown to candidates on the job listing.</p>
                   </div>
 
                   {BENEFIT_GROUPS.map((group) => (
                     <div key={group.title} style={{ background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)', overflow: 'hidden' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.9rem 1.5rem', borderBottom: '1px solid rgba(148,163,184,0.1)', background: '#f8fafc' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{group.title}</span>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{group.title}</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -1792,7 +1792,7 @@ export function EmployerDashboard() {
                                 : [...new Set([...prev, ...group.items])]
                             );
                           }}
-                          style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1d4ed8', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                          style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1b3f8b', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                         >
                           {group.items.every((b) => selectedBenefits.includes(b)) ? 'Deselect all' : 'Select all'}
                         </button>
@@ -1801,13 +1801,13 @@ export function EmployerDashboard() {
                         {group.items.map((benefit, bi) => (
                           <label
                             key={benefit}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.8rem 1.5rem', cursor: 'pointer', borderTop: bi >= 2 ? '1px solid rgba(148,163,184,0.08)' : undefined, borderRight: bi % 2 === 0 ? '1px solid rgba(148,163,184,0.08)' : undefined, background: selectedBenefits.includes(benefit) ? 'rgba(29,78,216,0.03)' : 'white', transition: 'background 0.15s' }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.8rem 1.5rem', cursor: 'pointer', borderTop: bi >= 2 ? '1px solid rgba(148,163,184,0.08)' : undefined, borderRight: bi % 2 === 0 ? '1px solid rgba(148,163,184,0.08)' : undefined, background: selectedBenefits.includes(benefit) ? 'rgba(27, 63, 139,0.03)' : 'white', transition: 'background 0.15s' }}
                           >
                             <input
                               type="checkbox"
                               checked={selectedBenefits.includes(benefit)}
                               onChange={(e) => setSelectedBenefits((prev) => e.target.checked ? [...prev, benefit] : prev.filter((b) => b !== benefit))}
-                              style={{ width: 16, height: 16, accentColor: '#1d4ed8', cursor: 'pointer', flexShrink: 0 }}
+                              style={{ width: 16, height: 16, accentColor: '#1b3f8b', cursor: 'pointer', flexShrink: 0 }}
                             />
                             <span style={{ fontSize: '0.88rem', fontWeight: selectedBenefits.includes(benefit) ? 600 : 400, color: '#0f172a', lineHeight: 1.35 }}>{benefit}</span>
                           </label>
@@ -1818,16 +1818,16 @@ export function EmployerDashboard() {
 
                   {/* Benefits Vary by Position */}
                   <div style={{ background: 'white', borderRadius: '16px', border: '1px solid rgba(148,163,184,0.15)', overflow: 'hidden' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.5rem', cursor: 'pointer', background: selectedBenefits.includes(BENEFIT_VARIES) ? 'rgba(29,78,216,0.03)' : 'white' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.5rem', cursor: 'pointer', background: selectedBenefits.includes(BENEFIT_VARIES) ? 'rgba(27, 63, 139,0.03)' : 'white' }}>
                       <input
                         type="checkbox"
                         checked={selectedBenefits.includes(BENEFIT_VARIES)}
                         onChange={(e) => setSelectedBenefits((prev) => e.target.checked ? [...prev, BENEFIT_VARIES] : prev.filter((b) => b !== BENEFIT_VARIES))}
-                        style={{ width: 18, height: 18, accentColor: '#1d4ed8', cursor: 'pointer', flexShrink: 0 }}
+                        style={{ width: 18, height: 18, accentColor: '#1b3f8b', cursor: 'pointer', flexShrink: 0 }}
                       />
                       <div>
                         <div style={{ fontSize: '0.9rem', fontWeight: selectedBenefits.includes(BENEFIT_VARIES) ? 700 : 500, color: '#0f172a' }}>{BENEFIT_VARIES}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>Useful for government contractors where benefits may differ by contract, position type, or collective bargaining agreement.</div>
+                        <div style={{ fontSize: '0.75rem', color: '#5b6475', marginTop: '0.2rem' }}>Useful for government contractors where benefits may differ by contract, position type, or collective bargaining agreement.</div>
                       </div>
                     </label>
                   </div>
@@ -1839,7 +1839,7 @@ export function EmployerDashboard() {
                 <div style={{ display: 'grid', gap: '0.85rem' }}>
                   <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', border: '1px solid rgba(148,163,184,0.15)', boxShadow: '0 4px 24px -8px rgba(15,23,42,0.07)' }}>
                     <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>Review your listing</h2>
-                    <p style={{ margin: '0 0 0', color: '#64748b', fontSize: '0.92rem' }}>Everything looks good? Hit publish to go live.</p>
+                    <p style={{ margin: '0 0 0', color: '#5b6475', fontSize: '0.92rem' }}>Everything looks good? Hit publish to go live.</p>
                   </div>
 
                   {(() => {
@@ -1905,11 +1905,11 @@ export function EmployerDashboard() {
                     ];
                   })().map((section) => (
                     <div key={section.title} style={{ background: 'white', borderRadius: '14px', padding: '1.25rem 1.5rem', border: '1px solid rgba(148,163,184,0.15)' }}>
-                      <p style={{ margin: '0 0 0.85rem', fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{section.title}</p>
+                      <p style={{ margin: '0 0 0.85rem', fontSize: '0.7rem', fontWeight: 700, color: '#5b6475', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{section.title}</p>
                       <div style={{ display: 'grid', gap: '0.55rem' }}>
                         {section.rows.map((row) => (
                           <div key={row.label} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-                            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#64748b', minWidth: '120px', flexShrink: 0 }}>{row.label}</span>
+                            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#5b6475', minWidth: '120px', flexShrink: 0 }}>{row.label}</span>
                             {(row as { label: string; value: string; html?: boolean }).html
                               ? <div className="rte-display" dangerouslySetInnerHTML={{ __html: row.value }} style={{ fontSize: '0.88rem', color: '#0f172a', lineHeight: 1.55, maxHeight: '14rem', overflowY: 'auto', minWidth: 0, flex: 1 }} />
                               : <span style={{ fontSize: '0.88rem', color: '#0f172a', lineHeight: 1.5 }}>{row.value}</span>
@@ -1936,7 +1936,7 @@ export function EmployerDashboard() {
               </button>
             )}
             {createStep < CREATE_STEPS.length - 1 ? (
-              <button type="button" onClick={handleNext} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: 'pointer' }}>
+              <button type="button" onClick={handleNext} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: 'pointer' }}>
                 Next →
               </button>
             ) : editingDraftId ? (
@@ -1946,12 +1946,12 @@ export function EmployerDashboard() {
                     {creating ? 'Saving…' : 'Save Draft'}
                   </button>
                 )}
-                <button type="button" onClick={createForm.status !== 'DRAFT' ? handleSaveChanges : handlePublish} disabled={creating} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: creating ? 'not-allowed' : 'pointer' }}>
+                <button type="button" onClick={createForm.status !== 'DRAFT' ? handleSaveChanges : handlePublish} disabled={creating} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: creating ? 'not-allowed' : 'pointer' }}>
                   {creating ? 'Saving…' : createForm.status !== 'DRAFT' ? 'Save Changes →' : 'Publish Job →'}
                 </button>
               </>
             ) : (
-              <button type="button" onClick={handlePublish} disabled={creating} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: creating ? 'not-allowed' : 'pointer' }}>
+              <button type="button" onClick={handlePublish} disabled={creating} style={{ padding: '0.7rem 1.5rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.92rem', cursor: creating ? 'not-allowed' : 'pointer' }}>
                 {creating ? 'Publishing…' : 'Publish Job →'}
               </button>
             )}
@@ -1964,7 +1964,7 @@ export function EmployerDashboard() {
                 <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem', fontWeight: 800, color: '#0f172a' }}>
                   {editingDraftId ? 'Save changes?' : 'Exit job posting?'}
                 </h3>
-                <p style={{ margin: '0 0 1.5rem', color: '#64748b', lineHeight: 1.6, fontSize: '0.95rem' }}>
+                <p style={{ margin: '0 0 1.5rem', color: '#5b6475', lineHeight: 1.6, fontSize: '0.95rem' }}>
                   {editingDraftId
                     ? 'Save your changes or discard them to exit.'
                     : 'Save your progress as a draft to continue later, or discard to exit without saving.'}
@@ -1974,7 +1974,7 @@ export function EmployerDashboard() {
                     type="button"
                     onClick={editingDraftId && createForm.status === 'OPEN' ? handleSaveChanges : handleSaveAsDraft}
                     disabled={creating}
-                    style={{ width: '100%', padding: '0.85rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #07172e, #1d4ed8)', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: creating ? 'not-allowed' : 'pointer' }}
+                    style={{ width: '100%', padding: '0.85rem', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #0b1f44, #1b3f8b)', color: 'white', fontWeight: 700, fontSize: '0.95rem', cursor: creating ? 'not-allowed' : 'pointer' }}
                   >
                     {creating
                       ? 'Saving…'
@@ -1987,7 +1987,7 @@ export function EmployerDashboard() {
                   <button type="button" onClick={handleDiscard} style={{ width: '100%', padding: '0.85rem', borderRadius: '10px', border: '1px solid rgba(220,38,38,0.3)', background: 'transparent', color: '#dc2626', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer' }}>
                     Discard
                   </button>
-                  <button type="button" onClick={() => setShowExitConfirm(false)} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'transparent', color: '#64748b', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
+                  <button type="button" onClick={() => setShowExitConfirm(false)} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid rgba(148,163,184,0.25)', background: 'transparent', color: '#5b6475', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer' }}>
                     Keep editing
                   </button>
                 </div>

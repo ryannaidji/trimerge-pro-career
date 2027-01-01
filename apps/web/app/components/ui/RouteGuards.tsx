@@ -12,7 +12,7 @@ type Session = AccountType | "pending" | "visitor" | "unknown";
 
 const HOME: Record<AccountType, string> = {
   TALENT: "/browse-jobs",
-  EMPLOYER: "/employer-dashboard",
+  EMPLOYER: "/employer",
   ADMIN: "/admin",
 };
 

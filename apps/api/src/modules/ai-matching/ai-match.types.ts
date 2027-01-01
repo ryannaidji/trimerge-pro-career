@@ -1,4 +1,4 @@
-import { Document, Types } from 'mongoose';
+import type { AiMatchEvaluationRow } from '../../db/schema';
 
 export type AiRecommendation =
   | 'STRONG_MATCH'
@@ -48,50 +48,6 @@ export interface AiJobSnapshot {
   department?: string;
 }
 
-export interface AiMatchEvaluation {
-  applicationId: Types.ObjectId;
-  candidateId: Types.ObjectId;
-  jobId: Types.ObjectId;
-
-  overallScore: number;
-  recommendation: AiRecommendation;
-
-  confidenceScore: number;
-  confidenceLevel: AiConfidenceLevel;
-  confidenceReason: string;
-
-  scoreBreakdown: AiScoreBreakdown;
-
-  matchedSkills: string[];
-  missingSkills: string[];
-
-  requiredSkillsMatched: string[];
-  requiredSkillsMissing: string[];
-  preferredSkillsMatched: string[];
-  preferredSkillsMissing: string[];
-
-  strengths: string[];
-  concerns: string[];
-
-  evidence: AiEvidenceItem[];
-
-  recruiterSummary: string;
-  detailedRecruiterAnalysis: string;
-  candidateMessage: string;
-
-  jobSnapshot: AiJobSnapshot;
-  resumeTextHash: string;
-  coverLetterHash?: string;
-  jobContentHash: string;
-
-  aiModel: string;
-  promptVersion: string;
-
-  rawResponse?: unknown;
-}
-
-export interface AiMatchEvaluationDocument extends AiMatchEvaluation, Document {
-  _id: Types.ObjectId;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// An evaluation is now a database row (db/schema.ts)
+export type AiMatchEvaluation = AiMatchEvaluationRow;
+export type AiMatchEvaluationDocument = AiMatchEvaluationRow;

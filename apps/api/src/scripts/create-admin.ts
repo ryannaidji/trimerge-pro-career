@@ -4,10 +4,11 @@
 //   Docker: docker compose exec -e ADMIN_EMAIL=you@x.com -e ADMIN_PASSWORD='...' api node dist/scripts/create-admin.js
 // Author: Ryan Naidji
 import bcrypt from 'bcryptjs';
-import mongoose from 'mongoose';
+import { eq } from 'drizzle-orm';
 import { env } from '../config/env';
-import { connectDB } from '../lib/db';
-import { UserModel } from '../modules/users/user.model';
+import { closeDatabase, connectDatabase, db } from '../db/client';
+import { users } from '../db/schema';
+import { findUserByEmail } from '../modules/users/user.queries';
 
 async function main() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -20,25 +21,24 @@ async function main() {
     throw new Error('ADMIN_PASSWORD must be at least 12 characters');
   }
 
-  await connectDB(env.MONGODB_URI);
+  await connectDatabase(env.DATABASE_URL);
   const passwordHash = await bcrypt.hash(password, Number(env.BCRYPT_ROUNDS));
 
-  const user = await UserModel.findOneAndUpdate(
-    { email },
-    {
-      $set: {
-        passwordHash,
-        accountType: 'ADMIN',
-        isVerified: true,
-        status: 'ACTIVE',
-        onboardingCompleted: true,
-      },
-      $setOnInsert: { email, profile: { firstName: 'Platform', lastName: 'Admin' } },
-    },
-    { upsert: true, new: true }
-  );
+  const promoted = {
+    passwordHash,
+    accountType: 'ADMIN' as const,
+    isVerified: true,
+    status: 'ACTIVE' as const,
+    onboardingCompleted: true,
+  };
 
-  console.log(`Admin account ready: ${user.email}`);
+  // Promote the existing account, or create one (the name is only set for a new account)
+  const existing = await findUserByEmail(email);
+  const [user] = existing
+    ? await db.update(users).set(promoted).where(eq(users.id, existing.id)).returning()
+    : await db.insert(users).values({ email, firstName: 'Platform', lastName: 'Admin', ...promoted }).returning();
+
+  console.log(`Admin account ready: ${user!.email}`);
 }
 
 main()
@@ -46,4 +46,4 @@ main()
     console.error(err instanceof Error ? err.message : err);
     process.exitCode = 1;
   })
-  .finally(() => mongoose.disconnect());
+  .finally(() => closeDatabase());

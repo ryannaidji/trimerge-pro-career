@@ -40,7 +40,7 @@ type Applicant = {
 };
 
 const STATUS: Record<Status, { label: string; bg: string; fg: string }> = {
-  PENDING: { label: "New", bg: "#DBEAFE", fg: "#1D4ED8" },
+  PENDING: { label: "New", bg: "#DBEAFE", fg: "#1b3f8b" },
   REVIEWED: { label: "Reviewed", bg: "#E0E7FF", fg: "#3730A3" },
   SHORTLISTED: { label: "Shortlisted", bg: "#FEF3C7", fg: "#92400E" },
   REJECTED: { label: "Not selected", bg: "#F3F4F6", fg: "#374151" },
@@ -173,7 +173,7 @@ export default function CandidateOverviewClient({ jobId: jobIdOverride }: { jobI
                   type="button"
                   aria-current={active ? "true" : undefined}
                   onClick={() => { setSelectedId(a.id); setNotice(null); }}
-                  style={{ width: "100%", textAlign: "left", display: "grid", gap: 4, padding: "0.65rem 0.75rem", borderRadius: 10, cursor: "pointer", border: active ? "2px solid #1d4ed8" : "1px solid #e2e8f0", background: active ? "#eff6ff" : "white" }}
+                  style={{ width: "100%", textAlign: "left", display: "grid", gap: 4, padding: "0.65rem 0.75rem", borderRadius: 10, cursor: "pointer", border: active ? "2px solid #1b3f8b" : "1px solid #e2e8f0", background: active ? "#eff6ff" : "white" }}
                 >
                   <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
                     <strong style={{ fontSize: "0.92rem", color: "#0f172a" }}>{nameOf(a)}</strong>

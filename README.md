@@ -1,16 +1,19 @@
 # TriMerge Pro Career
 
 **Author:** Ryan Naidji
-**Last updated:** 2026-10-28
+**Last updated:** 2026-12-10
 
-Monorepo for the TriMerge Pro Career platform: a job board connecting candidates and recruiters.
+Monorepo for TriMerge Pro Career, the careers site of TriMerge Consulting Group. It serves TriMerge only:
+the TriMerge HR team posts TriMerge openings, people apply directly on the site, and TriMerge recruiters
+(invited accounts) review every application together, instead of working only from Indeed, LinkedIn and email.
+Look and layout: see `docs/brand-redesign.md`.
 
 ## Structure
 
 | Path | Description |
 |---|---|
 | `apps/web` | Frontend — Next.js, Tailwind CSS, Netlify Functions |
-| `apps/api` | Backend API — Node.js, Express, MongoDB (Mongoose), JWT auth, Mailgun |
+| `apps/api` | Backend API — Node.js, Express, PostgreSQL (Drizzle ORM), JWT auth, Mailgun |
 | `docs` | Project documentation |
 | `CHANGELOG.md` | History of notable changes |
 
@@ -20,7 +23,7 @@ Monorepo for the TriMerge Pro Career platform: a job board connecting candidates
 
 ```bash
 cp apps/api/.env.example apps/api/.env
-docker compose up --build   # web :3000, API :4000, MongoDB :27017
+docker compose up --build   # web :3000, API :4000, PostgreSQL :5433
 ```
 
 See [Docker and CI/CD](docs/docker-and-ci-cd.md). Without Docker, each app is installed and run independently:
@@ -48,20 +51,19 @@ npm test
 npm run build && npm start
 ```
 
-See `apps/api/.env.example` for the required variables (MongoDB, JWT, CORS, Mailgun).
+See `apps/api/.env.example` for the required variables (PostgreSQL `DATABASE_URL`, JWT, CORS, Mailgun).
 
 ## Branching Workflow
 
 | Branch | Purpose |
 |---|---|
-| `main` | Production. Protected — changes only through pull requests from `dev`. |
-| `dev` | Integration. Feature branches are merged here via pull request. |
-| `feat/*`, `fix/*` | Short-lived work branches created from `dev`. |
+| `main` | The only long-lived branch. Changes only through pull requests. |
+| `feat/*`, `fix/*` | Short-lived work branches created from `main`, deleted once merged. |
 
 ```bash
-git switch dev && git pull
+git switch main && git pull
 git switch -c feat/my-feature
-# commit, then push and open a pull request into dev
+# commit, then push and open a pull request into main
 git push -u origin feat/my-feature
 ```
 
@@ -75,7 +77,7 @@ The frontend deploys to Netlify (`apps/web/netlify.toml`):
 
 - Base directory: `apps/web`
 - Production branch: `main`
-- Branch deploys: `dev` (staging); deploy previews for pull requests
+- Deploy previews for pull requests (staging)
 
 ## Documentation
 

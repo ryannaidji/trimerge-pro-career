@@ -12,7 +12,7 @@ export const useRegister = () => {
     password: string;
     confirmPassword: string;
     agreeToTerms: boolean;
-    updates: boolean;
+    updates?: boolean;
     role: 'Candidate' | 'Recruiter';
   }) => {
     setLoading(true);

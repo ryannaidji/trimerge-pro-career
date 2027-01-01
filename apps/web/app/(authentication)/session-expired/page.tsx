@@ -44,7 +44,7 @@ function Page() {
                 For security purposes, users are automatically logged out after 10 minutes of inactivity.
             </div>
                 <button style={{
-                    backgroundColor: '#1e3a8a',
+                    backgroundColor: '#102b63',
                     color: 'white',
                     width: '45%',
                     padding: '0.75rem 1.5rem',

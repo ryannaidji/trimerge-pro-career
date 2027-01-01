@@ -24,6 +24,20 @@ describe('Resume profile extractor', () => {
     expect(s.linkedinUrl).toBe('https://linkedin.com/in/janedoe');
   });
 
+  it('extracts the US city and state from the contact line', () => {
+    expect(s.city).toBe('Miami');
+    expect(s.state).toBe('FL');
+  });
+
+  it('extracts a ZIP code and skips a street address', () => {
+    const r = extractProfileSuggestions('John Smith\n12 Main St, Austin, TX 78701 | john@example.com\n');
+    expect(r).toMatchObject({ city: 'Austin', state: 'TX', postalCode: '78701' });
+  });
+
+  it('ignores two-letter codes that are not US states', () => {
+    expect(extractProfileSuggestions('Ann Lee\nLyon, FR\n').city).toBeUndefined();
+  });
+
   it('extracts the headline as job title', () => {
     expect(s.jobTitleOrDesiredRole).toBe('Senior Cloud Engineer');
   });

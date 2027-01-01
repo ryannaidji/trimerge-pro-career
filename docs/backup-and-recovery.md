@@ -1,12 +1,12 @@
 # Backup and recovery
 
-**Author:** Ryan Naidji · **Last tested:** 2026-11-03 (local Docker stack)
+**Author:** Ryan Naidji · **Last tested:** 2026-11-03 (local Docker stack) · **Updated:** 2026-12-10 (PostgreSQL)
 
 ## What must be backed up
 
 | Data | Where (local) | Where (production, to confirm) |
 |---|---|---|
-| Database (users, profiles, jobs, applications, tokens) | `mongo-data` Docker volume | MongoDB host used by Render (not confirmed — see #3) |
+| Database (users, profiles, jobs, applications, tokens) | `postgres-data` Docker volume | Azure Database for PostgreSQL (planned; automatic daily backups kept 7 days) |
 | Uploaded files (resumes, cover letters, logos) | `api-uploads` Docker volume | Cloudinary |
 | Source code | GitHub fork `ryannaidji/trimerge-pro-career` | GitHub |
 | Configuration / secrets | `apps/api/.env`, `apps/web/.env` (never committed) | Render / Netlify dashboards |
@@ -15,21 +15,23 @@
 
 ```sh
 docker compose up -d
-sh scripts/backup-db.sh           # -> backups/trimerge-pro-careers-<timestamp>.archive.gz
+sh scripts/backup-db.sh           # -> backups/trimerge-<timestamp>.dump
 ```
 
-Uses `mongodump --archive --gzip` inside the `mongo` container. `backups/` is git-ignored
+Uses `pg_dump --format=custom` (compressed) inside the `postgres` container. `backups/` is git-ignored
 because backups contain personal data. Copy them to an encrypted location if they must be kept.
 
 ## Database restore (local)
 
 ```sh
-sh scripts/restore-db.sh backups/<file>.archive.gz
+sh scripts/restore-db.sh backups/<file>.dump
 ```
 
-`mongorestore --drop` replaces the current collections with the backup.
+`pg_restore --clean --single-transaction` drops the current tables and replaces them with the backup, in one transaction (all or nothing).
 
-**Verified:** 9 users → backup → 1 test user inserted (10) → restore → 9 users.
+**Verified (2026-12-10):** 24 users → backup → 1 user added (25) → restore → 24 users.
+
+Backups made before 2026-12-10 are MongoDB archives (`.archive.gz`); they cannot be restored into PostgreSQL. See `docs/postgresql-migration.md`.
 
 ## Uploaded files (local)
 

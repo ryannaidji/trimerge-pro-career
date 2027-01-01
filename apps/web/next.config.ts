@@ -12,7 +12,8 @@ const csp = [
   `img-src 'self' data: blob: ${apiUrl} https://res.cloudinary.com`,
   "font-src 'self' data:",
   `connect-src 'self' ${apiUrl}${isDev ? " ws: wss:" : ""}`,
-  `frame-src 'self' ${apiUrl} https://res.cloudinary.com`,
+  // blob: shows a private resume (fetched with the recruiter's token) inside the candidate page
+  `frame-src 'self' blob: ${apiUrl} https://res.cloudinary.com`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -24,7 +25,8 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // geolocation=(self): "Your location" in Browse jobs (docs/job-search-filters.md); still blocked in embedded frames
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=()" },
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];

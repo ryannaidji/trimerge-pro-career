@@ -29,7 +29,7 @@ export default function JobList({ jobs }: { jobs: JobSummary[] }) {
               {[departmentLabel(j.department), j.location, pretty(j.employmentType)].filter(Boolean).join(" · ")}
               {j.status && j.status !== "OPEN" && <strong style={{ color: "#92400E" }}> · No longer accepting applications</strong>}
             </p>
-            {j.reason && <p style={{ margin: "0.35rem 0 0", fontSize: "0.88rem", color: "#1e3a8a" }}>{j.reason}</p>}
+            {j.reason && <p style={{ margin: "0.35rem 0 0", fontSize: "0.88rem", color: "#102b63" }}>{j.reason}</p>}
           </div>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             {(!j.status || j.status === "OPEN") && (

@@ -10,7 +10,7 @@ Plan to take TriMergePRO Careers from its current state to a launch-ready MVP. B
 
 - Build on existing work; no rewrite, no major architecture change.
 - No paid services, subscriptions or production deploys without approval.
-- All work happens in the fork, on `feat/*` / `fix/*` branches from `dev`.
+- All work happens in the fork, on `feat/*` / `fix/*` branches from `main`.
 - Every change is documented in `docs/` and `CHANGELOG.md`.
 
 ## Current State (from code review)

@@ -13,7 +13,7 @@ export const handler = async (event: unknown) => {
   const qs = ev.queryStringParameters ?? {};
 
   const allowedStatus = new Set(['OPEN', 'CLOSED', 'DRAFT']);
-  const allowedEmployment = new Set(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP']);
+  const allowedEmployment = new Set(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP']);
 
   const params = new URLSearchParams();
 

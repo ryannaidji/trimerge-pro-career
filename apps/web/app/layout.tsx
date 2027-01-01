@@ -8,10 +8,11 @@ import './styles/index.css'
 import React, { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { SITE_URL } from './util/siteUrl'
-import { Manrope } from 'next/font/google'
+import { Plus_Jakarta_Sans } from 'next/font/google'
 import { UserProvider } from '@/contexts/userContext/userContext'
 
-const manrope = Manrope({ subsets: ['latin'], display: 'swap' })
+// Brand typeface (docs/brand-redesign.md)
+const brandFont = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap' })
 
 // Default metadata; each route sets its own title through the template (#13)
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 
 function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={manrope.className} suppressHydrationWarning>
+    <html lang="en" className={brandFont.className} suppressHydrationWarning>
       <head>
         {/* Disable native browser password-reveal/clear icons (e.g. Edge's built-in
             eye icon) so only our custom toggle button is clickable. Injected as a raw

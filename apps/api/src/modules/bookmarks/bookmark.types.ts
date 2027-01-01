@@ -1,12 +1,5 @@
-import { Document, Types } from 'mongoose';
+import type { BookmarkRow } from '../../db/schema';
 
-export interface Bookmark {
-  candidateId: Types.ObjectId;
-  jobId: Types.ObjectId;
-}
-
-export interface BookmarkDocument extends Bookmark, Document {
-  _id: Types.ObjectId;
-  createdAt: Date;
-  updatedAt: Date;
-}
+// A saved job as stored in PostgreSQL (db/schema.ts)
+export type Bookmark = BookmarkRow;
+export type BookmarkDocument = BookmarkRow;

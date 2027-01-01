@@ -8,6 +8,8 @@ import { AppError } from '../../utils/app-error';
 import {
   createApplicationSchema,
   updateApplicationStatusSchema,
+  updateApplicationInterestSchema,
+  startAiRankingSchema,
 } from './application.schemas';
 import {
   createApplication,
@@ -16,6 +18,12 @@ import {
   getApplicationsForJob,
   updateApplicationStatus,
   retryApplicationAiMatch,
+  getEmployerPipeline,
+  findEmployerCandidates,
+  updateApplicationInterest,
+  getEmployerApplication,
+  getAiRanking,
+  startAiRanking,
 } from './application.controller';
 
 const router = Router();
@@ -147,6 +155,98 @@ router.post(
   validateRequest(createApplicationSchema),
   createApplication
 );
+
+/**
+ * @swagger
+ * /api/v1/applications/employer:
+ *   get:
+ *     summary: Candidates across the employer's jobs (employer portal "Candidates")
+ *     description: Applications with candidate summary, stage counts (counts.ALL, counts.PENDING and so on, following the job, search and interest filters) and pagination. interest is the employer's private mark and is never shown to candidates.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: query, name: jobId, schema: { type: string }, description: "One of the employer's jobs (default: all jobs)" }
+ *       - { in: query, name: status, schema: { type: string, enum: [PENDING, REVIEWED, SHORTLISTED, INTERVIEWING, REJECTED, HIRED] } }
+ *       - { in: query, name: interest, schema: { type: string, enum: [YES, MAYBE, NO, NONE] } }
+ *       - { in: query, name: search, schema: { type: string }, description: "Name, email, title, location, skill or job title" }
+ *       - { in: query, name: sort, schema: { type: string, enum: [newest, oldest], default: newest } }
+ *       - { in: query, name: page, schema: { type: integer, default: 1 } }
+ *       - { in: query, name: limit, schema: { type: integer, default: 20, maximum: 50 } }
+ *     responses:
+ *       200: { description: Applications, stage counts and pagination }
+ *       400: { description: Invalid query }
+ *       404: { description: Job not found or not the employer's }
+ */
+router.get('/employer', requireAuth, requireRole('EMPLOYER'), getEmployerPipeline);
+
+/**
+ * @swagger
+ * /api/v1/applications/employer/find-candidates:
+ *   get:
+ *     summary: Find candidates for a job among people who applied to the employer's other jobs
+ *     description: Rule-based ranking (skills, title and text overlap, no AI). Excludes candidates who already applied to this job, candidates hidden from talent search and inactive accounts. Top 50.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: query, name: jobId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Ranked matches with matched skills and the jobs they applied to }
+ *       404: { description: Job not found or not the employer's }
+ */
+router.get('/employer/find-candidates', requireAuth, requireRole('EMPLOYER'), findEmployerCandidates);
+
+/**
+ * @swagger
+ * /api/v1/applications/employer/ai-ranking:
+ *   get:
+ *     summary: AI ranking of a job's applicants (top N, best first)
+ *     description: Advisory AI match scores (0-100) with a short summary, strengths, concerns and required skills met / missing, plus progress counts. Reads stored scores only; never calls the LLM.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: query, name: jobId, required: true, schema: { type: string } }
+ *       - { in: query, name: limit, schema: { type: integer, default: 10, maximum: 50 } }
+ *     responses:
+ *       200: { description: Ranked applicants, counts and whether AI is enabled }
+ *       404: { description: Job not found or not the employer's }
+ *   post:
+ *     summary: Score the job's applicants that have no current AI score
+ *     description: Queues them in the background, one LLM call at a time. 400 when AI matching is turned off.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { type: object, required: [jobId], properties: { jobId: { type: string } } }
+ *     responses:
+ *       202: { description: Number of applicants queued }
+ *       400: { description: AI matching is turned off }
+ *       404: { description: Job not found or not the employer's }
+ */
+router.get('/employer/ai-ranking', requireAuth, requireRole('EMPLOYER'), getAiRanking);
+router.post('/employer/ai-ranking', requireAuth, requireRole('EMPLOYER'), validateRequest(startAiRankingSchema), startAiRanking);
+
+/**
+ * @swagger
+ * /api/v1/applications/employer/{id}:
+ *   get:
+ *     summary: One application for the employer's candidate page
+ *     description: Same shape as an item of GET /applications/employer, plus the candidate's other applications to this employer. Only for the employer's own jobs.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Application, candidate and other applications }
+ *       404: { description: Not found or not the employer's }
+ */
+router.get('/employer/:id', requireAuth, requireRole('EMPLOYER'), getEmployerApplication);
 
 /**
  * @swagger
@@ -381,7 +481,7 @@ router.post(
  *             properties:
  *               status:
  *                 type: string
- *                 enum: [PENDING, REVIEWED, SHORTLISTED, REJECTED, HIRED]
+ *                 enum: [PENDING, REVIEWED, SHORTLISTED, INTERVIEWING, REJECTED, HIRED]
  *     responses:
  *       200:
  *         description: Application status updated successfully
@@ -395,5 +495,32 @@ router.patch(
   validateRequest(updateApplicationStatusSchema),
   updateApplicationStatus
 );
+
+/**
+ * @swagger
+ * /api/v1/applications/{id}/interest:
+ *   patch:
+ *     summary: Set the employer's private interest mark on an application
+ *     description: No email is sent and candidates never see this mark. null clears it.
+ *     tags: [Applications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [interest]
+ *             properties:
+ *               interest: { type: string, enum: [YES, MAYBE, NO], nullable: true }
+ *     responses:
+ *       200: { description: Interest saved }
+ *       403: { description: Not the employer's application }
+ *       404: { description: Application not found }
+ */
+router.patch('/:id/interest', requireAuth, requireRole('EMPLOYER'), validateRequest(updateApplicationInterestSchema), updateApplicationInterest);
 
 export default router;

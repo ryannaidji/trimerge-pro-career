@@ -1,8 +1,9 @@
+import { count, desc, eq, inArray } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { EmployerProfileModel } from './employer.model';
-import { JobModel } from '../jobs/job.model';
-import { ApplicationModel } from '../applications/application.model';
+import { db } from '../../db/client';
+import { applications, employerProfiles, jobs, type EmployerProfileRow } from '../../db/schema';
+import { isUuid, publicJob, toUser, withId } from '../../db/mappers';
+import { findUserById, isUniqueViolation } from '../users/user.queries';
 import { CreateEmployerProfileInput, UpdateEmployerProfileInput } from './employer.schemas';
 
 function normalizePrimaryHiringNeeds(primaryHiringNeeds?: string | string[]): string[] | undefined {
@@ -20,9 +21,20 @@ function normalizePrimaryHiringNeeds(primaryHiringNeeds?: string | string[]): st
     .filter(Boolean);
 }
 
+async function findProfileByUserId(userId: string) {
+  if (!isUuid(userId)) return null;
+  const [row] = await db.select().from(employerProfiles).where(eq(employerProfiles.userId, userId)).limit(1);
+  return row ?? null;
+}
+
+const formatProfile = (profile: EmployerProfileRow) => ({
+  ...withId(profile),
+  primaryHiringNeeds: normalizePrimaryHiringNeeds(profile.primaryHiringNeeds),
+});
+
 export const employerService = {
   async create(userId: string, input: CreateEmployerProfileInput) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
@@ -32,35 +44,35 @@ export const employerService = {
       throw new AppError('Forbidden', 403);
     }
 
-    const existingProfile = await EmployerProfileModel.findOne({ userId });
+    const existingProfile = await findProfileByUserId(user.id);
     if (existingProfile) {
       throw new AppError('Employer profile already exists', 409);
     }
 
-    const profile = await EmployerProfileModel.create({
-      userId,
-      ...input,
-      primaryHiringNeeds: normalizePrimaryHiringNeeds(input.primaryHiringNeeds),
-    });
-
-    return { profile };
+    try {
+      const [profile] = await db
+        .insert(employerProfiles)
+        .values({
+          ...input,
+          userId: user.id,
+          primaryHiringNeeds: normalizePrimaryHiringNeeds(input.primaryHiringNeeds),
+        })
+        .returning();
+      return { profile: withId(profile!) };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new AppError('Employer profile already exists', 409);
+      throw error;
+    }
   },
 
   async getMe(userId: string) {
-    const profile = await EmployerProfileModel.findOne({ userId });
+    const profile = await findProfileByUserId(userId);
 
     if (!profile) {
       throw new AppError('Employer profile not found', 404);
     }
 
-    return {
-      profile: {
-        ...profile.toObject(),
-        primaryHiringNeeds: normalizePrimaryHiringNeeds(
-          profile.primaryHiringNeeds as unknown as string | string[]
-        ),
-      },
-    };
+    return { profile: formatProfile(profile) };
   },
 
   async updateMe(userId: string, input: UpdateEmployerProfileInput) {
@@ -71,81 +83,79 @@ export const employerService = {
         : {}),
     };
 
-    const profile = await EmployerProfileModel.findOneAndUpdate(
-      { userId },
-      { $set: normalizedInput },
-      { new: true }
-    );
+    if (!isUuid(userId)) {
+      throw new AppError('Employer profile not found', 404);
+    }
+
+    // An empty update still returns the profile (Mongo $set with no fields)
+    const hasChanges = Object.values(normalizedInput).some((v) => v !== undefined);
+    const [profile] = hasChanges
+      ? await db.update(employerProfiles).set(normalizedInput).where(eq(employerProfiles.userId, userId)).returning()
+      : await db.select().from(employerProfiles).where(eq(employerProfiles.userId, userId)).limit(1);
 
     if (!profile) {
       throw new AppError('Employer profile not found', 404);
     }
 
-    return { profile };
+    return { profile: withId(profile) };
   },
 
   async getById(id: string) {
-    const profile = await EmployerProfileModel.findById(id);
+    if (!isUuid(id)) {
+      throw new AppError('Employer profile not found', 404);
+    }
+    const [profile] = await db.select().from(employerProfiles).where(eq(employerProfiles.id, id)).limit(1);
 
     if (!profile) {
       throw new AppError('Employer profile not found', 404);
     }
 
-    const user = await UserModel.findById(profile.userId).select(
-      '_id email accountType isVerified status profile createdAt updatedAt'
-    );
+    const user = await findUserById(profile.userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
     }
 
-    const jobs = await JobModel.find({ employerId: user._id }).select('_id status title location employmentType createdAt');
-
-    const jobIds = jobs.map((job) => job._id);
-
-    const [
-      totalJobs,
-      openJobs,
-      closedJobs,
-      draftJobs,
-      totalApplications,
-      recentJobs,
-    ] = await Promise.all([
-      JobModel.countDocuments({ employerId: user._id }),
-      JobModel.countDocuments({ employerId: user._id, status: 'OPEN' }),
-      JobModel.countDocuments({ employerId: user._id, status: 'CLOSED' }),
-      JobModel.countDocuments({ employerId: user._id, status: 'DRAFT' }),
-      jobIds.length ? ApplicationModel.countDocuments({ jobId: { $in: jobIds } }) : 0,
-      JobModel.find({ employerId: user._id })
-        .sort({ createdAt: -1 })
-        .limit(5),
+    const [statusCounts, recentJobRows] = await Promise.all([
+      db
+        .select({ status: jobs.status, n: count() })
+        .from(jobs)
+        .where(eq(jobs.employerId, user.id))
+        .groupBy(jobs.status),
+      db.select().from(jobs).where(eq(jobs.employerId, user.id)).orderBy(desc(jobs.createdAt)).limit(5),
     ]);
+
+    const countOf = (status: string) => statusCounts.find((c) => c.status === status)?.n ?? 0;
+    const totalJobs = statusCounts.reduce((sum, c) => sum + c.n, 0);
+
+    const totalApplications = totalJobs
+      ? await db.$count(
+          applications,
+          inArray(applications.jobId, db.select({ id: jobs.id }).from(jobs).where(eq(jobs.employerId, user.id)))
+        )
+      : 0;
 
     return {
       employer: {
-        id: user._id,
+        id: user.id,
         email: user.email,
         accountType: user.accountType,
         isVerified: user.isVerified,
         status: user.status,
-        profile: user.profile,
+        profile: toUser(user).profile,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       },
-      employerProfile: {
-        ...profile.toObject(),
-        primaryHiringNeeds: normalizePrimaryHiringNeeds(
-          profile.primaryHiringNeeds as unknown as string | string[]
-        ),
-      },
+      employerProfile: formatProfile(profile),
       jobSummary: {
         totalJobs,
-        openJobs,
-        closedJobs,
-        draftJobs,
+        openJobs: countOf('OPEN'),
+        closedJobs: countOf('CLOSED'),
+        draftJobs: countOf('DRAFT'),
         totalApplications,
       },
-      recentJobs,
+      // Job tags are private to the employer's own job pages
+      recentJobs: recentJobRows.map((job) => withId(publicJob(job))),
     };
   },
 };

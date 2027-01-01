@@ -1,9 +1,10 @@
 import path from 'path';
 import { AppError } from '../../utils/app-error';
-import { UserModel } from '../users/user.model';
-import { CandidateProfileModel } from '../candidates/candidate.model';
+import { findUserById } from '../users/user.queries';
+import { upsertCandidateProfile } from '../candidates/candidate.service';
 import { storeFile, StoredFile } from '../../lib/storage';
 import { extractResumeText } from './resume-parser.service';
+import { extractProfileSuggestions } from './resume-profile-extractor';
 
 function sanitizeOriginalName(filename: string) {
   return filename
@@ -14,7 +15,7 @@ function sanitizeOriginalName(filename: string) {
 
 export const resumeService = {
   async upload(userId: string, file: Express.Multer.File) {
-    const user = await UserModel.findById(userId);
+    const user = await findUserById(userId);
 
     if (!user) {
       throw new AppError('User not found', 404);
@@ -61,32 +62,22 @@ export const resumeService = {
       }
     }
 
-    const profile = await CandidateProfileModel.findOneAndUpdate(
-      { userId },
-      {
-        $set: {
-          resumeUrl: uploadedFile.secure_url,
-          resumePublicId: uploadedFile.public_id,
-          resumeOriginalName: originalName,
-          resumeMimeType: file.mimetype,
-          resumeSize: file.size,
-          resumeExtension: extension,
-          resumeUploadedAt: new Date(),
+    // On a failed extraction the previous resume text is kept, as before (undefined = unchanged)
+    await upsertCandidateProfile(user.id, {
+      resumeUrl: uploadedFile.secure_url,
+      resumePublicId: uploadedFile.public_id,
+      resumeOriginalName: originalName,
+      resumeMimeType: file.mimetype,
+      resumeSize: file.size,
+      resumeExtension: extension,
+      resumeUploadedAt: new Date(),
 
-          resumeText: resumeParsingStatus === 'SUCCESS' ? resumeText : undefined,
-          resumeTextExtractedAt: resumeParsingStatus === 'SUCCESS' ? new Date() : undefined,
-          resumeParsingStatus,
-          resumeParsingError: resumeParsingStatus === 'FAILED' ? resumeParsingError : undefined,
-        },
-        $unset:
-          resumeParsingStatus === 'SUCCESS'
-            ? {
-                resumeParsingError: '',
-              }
-            : {},
-      },
-      { new: true, upsert: true }
-    );
+      resumeText: resumeParsingStatus === 'SUCCESS' ? resumeText : undefined,
+      resumeTextExtractedAt: resumeParsingStatus === 'SUCCESS' ? new Date() : undefined,
+      resumeParsingStatus,
+      // Cleared after a successful extraction
+      resumeParsingError: resumeParsingStatus === 'FAILED' ? resumeParsingError : null,
+    });
 
     return {
       message: 'Resume uploaded successfully.',
@@ -102,6 +93,8 @@ export const resumeService = {
         textLength: resumeParsingStatus === 'SUCCESS' ? resumeText.length : 0,
         parsingError: resumeParsingStatus === 'FAILED' ? resumeParsingError : undefined,
       },
+      // Pre-fill for the onboarding wizard, so the file is not sent a second time to /parse
+      suggestions: resumeParsingStatus === 'SUCCESS' ? extractProfileSuggestions(resumeText) : null,
     };
   },
 };

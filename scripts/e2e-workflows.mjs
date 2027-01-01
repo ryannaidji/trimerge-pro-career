@@ -44,7 +44,6 @@ async function upload(path, field, bytes, filename, type, token) {
 
 // Minimal valid files for upload tests
 const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
-const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
 function step(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -78,18 +77,24 @@ const password = 'Str0ng-Passw0rd!';
 const candidateEmail = `candidate.${run}@example.test`;
 const employerEmail = `employer.${run}@example.test`;
 
-// 1. Employer onboarding
-const employerToken = await signUp('Recruiter', employerEmail, password, 'Erin Employer');
-let r = await call('recruiterOnboardingStepTwo', {
-  token: employerToken,
-  body: { companyName: 'Acme Gov Solutions', industry: 'Technology', location: 'Miami, FL', yourRole: 'Recruiter', companySize: '11-50' },
-});
-step('Recruiter: onboarding step 2 (company)', r.status === 200, `status ${r.status}`);
-r = await call('recruiterOnboardingStepThree', {
-  token: employerToken,
-  body: { companyOverview: 'We deliver IT services to public agencies.', benefitsAndOpportunities: 'Health insurance, training.', primaryHiringNeeds: 'Engineers, Analysts' },
-});
-step('Recruiter: onboarding step 3 (profile)', r.status === 200, `status ${r.status}`);
+// 1. Employer account by invitation (TriMerge recruiters; no public employer sign-up, no company details)
+let r = await api('/api/v1/onboarding/register', { method: 'POST', body: { fullName: 'Erin Employer', email: employerEmail, password, confirmPassword: password, role: 'Recruiter', agreeToTerms: true } });
+step('Security: public employer sign-up refused', r.status === 403, `status ${r.status}`);
+r = await call('login', { body: { email: process.env.ADMIN_EMAIL || 'admin@trimerge.local', password: process.env.ADMIN_PASSWORD || 'Admin-Local-2026!' } });
+const inviterToken = r.data?.accessToken;
+r = await api('/api/v1/invitations', { method: 'POST', token: inviterToken, body: { email: employerEmail, firstName: 'Erin', lastName: 'Employer' } });
+const inviteToken = r.data?.inviteUrl ? new URL(r.data.inviteUrl).searchParams.get('token') : null;
+step('Admin: invite a TriMerge recruiter', r.status === 201 && !!inviteToken, `status ${r.status}`);
+step('Invitation email delivered (console driver)', execSync('docker compose logs api --no-color --tail 200', { encoding: 'utf8' }).includes(`To: ${employerEmail}`));
+r = await api('/api/v1/invitations/lookup', { method: 'POST', body: { token: inviteToken } });
+step('Recruiter: invitation link shows the invited email', r.status === 200 && r.data?.invitation?.email === employerEmail, `status ${r.status}`);
+r = await api('/api/v1/invitations/accept', { method: 'POST', body: { token: inviteToken, fullName: 'Erin Employer', password, confirmPassword: password, agreeToTerms: true } });
+const employerToken = r.data?.accessToken;
+step('Recruiter: accept invitation (account ready, signed in)', r.status === 201 && !!employerToken && r.data?.user?.onboardingCompleted === true, `status ${r.status}`);
+r = await api('/api/v1/invitations/accept', { method: 'POST', body: { token: inviteToken, fullName: 'Erin Again', password, confirmPassword: password, agreeToTerms: true } });
+step('Security: an invitation link works only once', r.status === 410, `status ${r.status}`);
+r = await api('/api/v1/invitations', { method: 'POST', token: employerToken, body: { email: `other.${run}@example.test` } });
+step('Security: recruiters cannot invite (admins only)', r.status === 403, `status ${r.status}`);
 
 // 2. Employer posts a job
 r = await call('createJob', {
@@ -130,7 +135,7 @@ step('Candidate: sees own application', r.status === 200 && JSON.stringify(r.dat
 
 // 5. Employer reviews applicants and updates status
 r = await call('applicationsForJob', { method: 'GET', token: employerToken, query: `?jobId=${jobId}` });
-const appId = JSON.stringify(r.data).match(/"(?:id|_id)":"([a-f0-9]{24})"/)?.[1];
+const appId = JSON.stringify(r.data).match(/"(?:id|_id)":"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/)?.[1];
 step('Employer: list applicants for job', r.status === 200 && JSON.stringify(r.data).includes(candidateEmail.split('@')[0]) || !!appId, `status ${r.status}`);
 const apps = await api(`/api/v1/applications/job/${jobId}`, { token: employerToken });
 const applicationId = apps.data?.applications?.[0]?.id || apps.data?.applications?.[0]?._id || apps.data?.data?.[0]?.id;
@@ -152,7 +157,9 @@ if (resumeUrl) {
   step('Candidate: download own resume (attachment, nosniff)', file.status === 200 && /attachment/.test(file.headers.get('content-disposition') || '') && file.headers.get('x-content-type-options') === 'nosniff', `status ${file.status}`);
   file = await fetch(resumeUrl);
   step('Security: resume not public (anonymous 401)', file.status === 401, `status ${file.status}`);
-  const outsider = await signUp('Recruiter', `outsider.${run}@example.test`, password, 'Other Employer');
+  // A second invited recruiter who did not receive this application
+  const outsiderInvite = await api('/api/v1/invitations', { method: 'POST', token: inviterToken, body: { email: `outsider.${run}@example.test` } });
+  const outsider = (await api('/api/v1/invitations/accept', { method: 'POST', body: { token: new URL(outsiderInvite.data.inviteUrl).searchParams.get('token'), fullName: 'Other Recruiter', password, confirmPassword: password, agreeToTerms: true } })).data?.accessToken;
   file = await fetch(resumeUrl, auth(outsider));
   step('Security: employer without an application cannot download the resume', file.status === 403, `status ${file.status}`);
   file = await fetch(resumeUrl, auth(employerToken));
@@ -169,21 +176,78 @@ step('Candidate: bookmark listed', r.status === 200 && JSON.stringify(r.data).in
 r = await api(`/api/v1/bookmarks/${jobId}`, { method: 'DELETE', token: candidateToken });
 step('Candidate: remove bookmark', r.status === 200 || r.status === 204, `status ${r.status}`);
 
-// 5c. Existing employer: manage postings, company logo, find talent
+// 5c. Existing employer: manage postings, find talent (no company logo: TriMerge is the only company)
 r = await api(`/api/v1/jobs/${jobId}`, { method: 'PUT', token: employerToken, body: { title: `Senior Cloud Engineer ${run}`, salaryMax: 130000 } });
 step('Employer: edit job', r.status === 200, `status ${r.status}`);
 r = await api(`/api/v1/jobs/${jobId}`, { token: employerToken });
 step('Employer: job changes saved', r.status === 200 && JSON.stringify(r.data).includes(`Senior Cloud Engineer ${run}`), `status ${r.status}`);
 r = await api(`/api/v1/jobs/${jobId}`, { method: 'PUT', token: candidateToken, body: { title: 'hijack' } });
 step("Security: candidate cannot edit an employer's job", r.status === 403, `status ${r.status}`);
+
+// 5c-bis. Employer portal jobs table: tags, filters and candidate counts (phase 2)
+r = await api(`/api/v1/jobs/${jobId}`, { method: 'PUT', token: employerToken, body: { tags: ['Federal', ' federal ', 'Q4 Hiring'] } });
+step('Employer: tag a job (duplicates merged)', r.status === 200 && JSON.stringify(r.data?.job?.tags) === JSON.stringify(['Federal', 'Q4 Hiring']), `tags ${JSON.stringify(r.data?.job?.tags)}`);
+r = await api('/api/v1/jobs/employer/my-jobs?status=OPEN,DRAFT&tag=federal&search=cloud', { token: employerToken });
+const tableRow = r.data?.jobs?.find((j) => j.id === jobId);
+step('Employer: jobs table filters by status, tag and title', r.status === 200 && !!tableRow && r.data.jobs.every((j) => ['OPEN', 'DRAFT'].includes(j.status)), `status ${r.status}`);
+step('Employer: jobs table includes candidate counts', tableRow?.candidates?.total >= 1 && typeof tableRow?.candidates?.new === 'number', JSON.stringify(tableRow?.candidates));
+r = await api('/api/v1/jobs/employer/my-jobs?status=ARCHIVED', { token: employerToken });
+step('Employer: unknown status filter rejected', r.status === 400, `status ${r.status}`);
+r = await call('getJobsPublic', { method: 'GET', query: `?search=${encodeURIComponent(`Senior Cloud Engineer ${run}`)}` });
+step('Privacy: tags are not in public job listings', r.status === 200 && JSON.stringify(r.data).includes(String(run)) && !JSON.stringify(r.data).includes('Q4 Hiring'), `status ${r.status}`);
+r = await api(`/api/v1/jobs/${jobId}`, { token: candidateToken });
+step('Privacy: tags are not shown to candidates', r.status === 200 && !JSON.stringify(r.data).includes('Q4 Hiring'), `status ${r.status}`);
+r = await api('/api/v1/jobs/employer/tags', { token: employerToken });
+step('Employer: list tags with job counts', r.status === 200 && r.data?.tags?.some((t) => t.name === 'Federal' && t.jobs >= 1), `status ${r.status}`);
+r = await api('/api/v1/jobs/employer/tags/federal', { method: 'PATCH', token: employerToken, body: { name: 'Federal contracts' } });
+step('Employer: rename a tag', r.status === 200, `status ${r.status}`);
+r = await api('/api/v1/jobs/employer/tags/Q4%20Hiring', { method: 'DELETE', token: employerToken });
+step('Employer: delete a tag', r.status === 200, `status ${r.status}`);
+r = await api('/api/v1/jobs/employer/tags', { token: employerToken });
+const tagNames = (r.data?.tags || []).map((t) => t.name);
+step('Employer: tag changes saved', tagNames.includes('Federal contracts') && !tagNames.includes('Federal') && !tagNames.includes('Q4 Hiring'), JSON.stringify(tagNames));
+r = await api('/api/v1/jobs/employer/tags', { token: candidateToken });
+step('Security: candidates cannot list employer tags', r.status === 403, `status ${r.status}`);
+
+// 5c-ter. Employer portal candidates (phase 3): pipeline, stages, private marks, find candidates
+r = await api(`/api/v1/applications/employer?jobId=${jobId}`, { token: employerToken });
+const pipelineRow = r.data?.applications?.find((a) => a.id === applicationId);
+step('Employer: candidates pipeline lists the applicant with stage counts', r.status === 200 && !!pipelineRow && r.data?.counts?.ALL >= 1 && r.data?.counts?.SHORTLISTED >= 1, `status ${r.status}`);
+step('Employer: pipeline shows the candidate summary', pipelineRow?.candidate?.title === 'Cloud Engineer (AWS)' || pipelineRow?.candidate?.skills?.includes('AWS'), JSON.stringify(pipelineRow?.candidate?.title));
+r = await api(`/api/v1/applications/employer/${applicationId}`, { token: employerToken });
+step('Employer: candidate page loads one application', r.status === 200 && r.data?.application?.id === applicationId && Array.isArray(r.data?.otherApplications), `status ${r.status}`);
+r = await api(`/api/v1/applications/employer/${applicationId}`, { token: candidateToken });
+step('Security: candidates cannot open the employer candidate page', r.status === 403, `status ${r.status}`);
+r = await api('/api/v1/applications/employer?search=casey&status=SHORTLISTED', { token: employerToken });
+step('Employer: pipeline search and stage filter', r.status === 200 && r.data?.applications?.some((a) => a.id === applicationId), `status ${r.status}`);
+r = await api(`/api/v1/applications/${applicationId}/interest`, { method: 'PATCH', token: employerToken, body: { interest: 'MAYBE' } });
+step('Employer: private mark on an application', r.status === 200 && r.data?.application?.interest === 'MAYBE', `status ${r.status}`);
+r = await api('/api/v1/applications/employer?interest=MAYBE', { token: employerToken });
+step('Employer: filter candidates by mark', r.status === 200 && r.data?.applications?.every((a) => a.interest === 'MAYBE') && r.data.applications.some((a) => a.id === applicationId), `status ${r.status}`);
+r = await api('/api/v1/applications/my-applications', { token: candidateToken });
+step('Privacy: candidates never see the employer mark', r.status === 200 && !JSON.stringify(r.data).includes('MAYBE') && !JSON.stringify(r.data).includes('"interest"'), `status ${r.status}`);
+r = await api(`/api/v1/applications/${applicationId}/interest`, { method: 'PATCH', token: candidateToken, body: { interest: 'YES' } });
+step('Security: candidates cannot set marks', r.status === 403, `status ${r.status}`);
+r = await api(`/api/v1/applications/${applicationId}/status`, { method: 'PATCH', token: employerToken, body: { status: 'INTERVIEWING' } });
+step('Employer: move applicant to Interviewing', r.status === 200, `status ${r.status}`);
+r = await call('createJob', { token: employerToken, body: { title: `Cloud Architect ${run}`, description: 'Lead AWS cloud architecture for agencies.', department: 'ENGINEERING', employmentType: 'FULL_TIME', status: 'OPEN', skills: ['AWS', 'Kubernetes', 'Terraform'] } });
+const matchJobId = r.data?.job?.id || r.data?.job?._id;
+r = await api(`/api/v1/applications/employer/find-candidates?jobId=${matchJobId}`, { token: employerToken });
+const found3 = r.data?.matches?.find((m) => m.candidate?.email === candidateEmail);
+step('Employer: find candidates suggests a past applicant who fits', r.status === 200 && !!found3 && found3.match.matchedSkills.includes('aws'), JSON.stringify(found3?.match));
+r = await api(`/api/v1/applications/employer/find-candidates?jobId=${jobId}`, { token: employerToken });
+step('Employer: find candidates skips people who already applied', r.status === 200 && !r.data?.matches?.some((m) => m.candidate?.email === candidateEmail), `status ${r.status}`);
+r = await api(`/api/v1/applications/employer?jobId=${matchJobId.slice(0, -1)}0`, { token: employerToken });
+step('Security: pipeline refuses jobs of other employers', r.status === 404 || r.status === 400, `status ${r.status}`);
+r = await api(`/api/v1/dashboard/employer/job/${matchJobId}/candidate-matches`, { token: employerToken });
+step('Privacy: legacy candidate-matches returns no email or resume text', r.status === 200 && Array.isArray(r.data?.matches) && !JSON.stringify(r.data).includes('@example.test') && !JSON.stringify(r.data).includes('resumeText'), `status ${r.status}`);
+r = await api(`/api/v1/jobs/${matchJobId}`, { method: 'DELETE', token: employerToken });
 r = await call('createJob', { token: employerToken, body: { title: `Temp job ${run}`, description: 'Temporary posting to test deletion.', department: 'OPERATIONS', employmentType: 'CONTRACT', status: 'DRAFT', skills: [] } });
 const tempJobId = r.data?.job?.id || r.data?.job?._id || r.data?.id || r.data?._id;
 r = await api(`/api/v1/jobs/${tempJobId}`, { method: 'DELETE', token: employerToken });
 step('Employer: delete a job', r.status === 200 || r.status === 204, `status ${r.status}`);
 r = await api(`/api/v1/jobs/${tempJobId}`, { token: employerToken });
 step('Employer: deleted job is gone', r.status === 404, `status ${r.status}`);
-r = await upload('/api/v1/settings/company-logo', 'logo', PNG_BYTES, 'logo.png', 'image/png', employerToken);
-step('Employer: upload company logo (PNG)', r.status === 200 || r.status === 201, `status ${r.status}`);
 r = await api('/api/v1/candidates/search?skills=Terraform&q=cloud', { token: employerToken });
 step('Employer: find candidate by skill (talent search)', r.status === 200 && JSON.stringify(r.data).includes('Casey'), `status ${r.status}`);
 step('Privacy: talent search hides email and resume text', !JSON.stringify(r.data).includes('@example.test') && !JSON.stringify(r.data).includes('resumeText'));

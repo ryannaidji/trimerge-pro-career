@@ -66,7 +66,7 @@ export default function AccessibilityPage() {
           paddingBottom: "4rem",
           paddingInline: "1.5rem",
           background:
-            "linear-gradient(to bottom right,#07172e,#2563eb)",
+            "linear-gradient(to bottom right,#0b1f44,#1b3f8b)",
         }}
       >
         <div style={{ maxWidth: "80rem", margin: "0 auto" }}>
@@ -202,7 +202,7 @@ export default function AccessibilityPage() {
             maxWidth: "70rem",
             margin: "0 auto",
             background:
-              "linear-gradient(to right,#2563eb,#4338ca)",
+              "linear-gradient(to right,#1b3f8b,#4338ca)",
             borderRadius: "24px",
             padding: "3rem",
             color: "white",
@@ -235,7 +235,7 @@ export default function AccessibilityPage() {
               gap: ".5rem",
               marginTop: "2rem",
               background: "#fff",
-              color: "#2563eb",
+              color: "#1b3f8b",
               padding: "1rem 2rem",
               borderRadius: "12px",
               fontWeight: 700,

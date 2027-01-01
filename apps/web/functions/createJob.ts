@@ -31,7 +31,7 @@ export const handler = async (event: unknown) => {
   const department = typeof p.department === 'string' ? p.department : '';
 
   const employmentTypeRaw = typeof p.employmentType === 'string' ? p.employmentType.toUpperCase() : '';
-  const allowedEmployment = new Set(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERNSHIP']);
+  const allowedEmployment = new Set(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERNSHIP']);
   const employmentType = allowedEmployment.has(employmentTypeRaw) ? employmentTypeRaw : undefined;
 
   const salaryMin = typeof p.salaryMin === 'number' ? p.salaryMin : Number(p.salaryMin) || 0;

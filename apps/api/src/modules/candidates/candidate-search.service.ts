@@ -6,7 +6,9 @@
  * Author: Ryan Naidji
  */
 import { z } from 'zod';
-import { CandidateProfileModel } from './candidate.model';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../../db/client';
+import { candidateProfiles, users } from '../../db/schema';
 
 export const candidateSearchQuerySchema = z.object({
   q: z.string().trim().max(200).optional().default(''),
@@ -32,17 +34,36 @@ export async function searchCandidates(query: CandidateSearchQuery) {
   const words = tokens(query.q);
   const location = normalize(query.location);
 
-  // Candidates who opted out of talent search are never returned (#60)
-  const profiles = await CandidateProfileModel.find({ searchable: { $ne: false } })
-    .select('userId skills headline jobTitleOrDesiredRole yearsOfExperience location professionalSummary bio resumeText resumeUrl updatedAt')
-    .populate('userId', '_id profile accountType status')
-    .lean();
+  // Candidates who opted out of talent search are never returned (#60); only active talent accounts
+  const profiles = await db
+    .select({
+      id: candidateProfiles.id,
+      skills: candidateProfiles.skills,
+      headline: candidateProfiles.headline,
+      jobTitleOrDesiredRole: candidateProfiles.jobTitleOrDesiredRole,
+      yearsOfExperience: candidateProfiles.yearsOfExperience,
+      location: candidateProfiles.location,
+      professionalSummary: candidateProfiles.professionalSummary,
+      bio: candidateProfiles.bio,
+      resumeText: candidateProfiles.resumeText,
+      resumeUrl: candidateProfiles.resumeUrl,
+      updatedAt: candidateProfiles.updatedAt,
+      userId: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+    })
+    .from(candidateProfiles)
+    .innerJoin(users, eq(users.id, candidateProfiles.userId))
+    .where(
+      and(
+        eq(candidateProfiles.searchable, true),
+        eq(users.accountType, 'TALENT'),
+        eq(users.status, 'ACTIVE')
+      )
+    );
 
   const results = profiles
-    .map((p: any) => {
-      const user = p.userId;
-      if (!user || user.accountType !== 'TALENT' || user.status !== 'ACTIVE') return null;
-
+    .map((p) => {
       const skills: string[] = (p.skills || []).map((s: string) => normalize(s));
       const title = normalize([p.jobTitleOrDesiredRole, p.headline].filter(Boolean).join(' '));
       const text = normalize([p.professionalSummary, p.bio, p.resumeText].filter(Boolean).join(' '));
@@ -61,9 +82,9 @@ export async function searchCandidates(query: CandidateSearchQuery) {
       if (hasCriteria && score === 0) return null;
 
       return {
-        candidateId: user._id,
-        profileId: p._id,
-        name: [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' '),
+        candidateId: p.userId,
+        profileId: p.id,
+        name: [p.firstName, p.lastName].filter(Boolean).join(' '),
         title: p.jobTitleOrDesiredRole || p.headline || '',
         location: p.location || '',
         yearsOfExperience: p.yearsOfExperience || '',

@@ -7,7 +7,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().default('4000'),
 
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+  // PostgreSQL connection string, e.g. postgres://user:password@host:5432/database
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
 
   JWT_ACCESS_SECRET: z.string().min(1, 'JWT_ACCESS_SECRET is required'),
   JWT_REFRESH_SECRET: z.string().min(1, 'JWT_REFRESH_SECRET is required'),
@@ -24,6 +25,8 @@ const envSchema = z.object({
 
   // Public base URL of this API, used to build links to locally stored files
   PUBLIC_API_URL: z.string().default('http://localhost:4000'),
+  // Public base URL of the website, used in links sent by email (employer invitations)
+  WEB_APP_URL: z.string().default('http://localhost:3000'),
 
   // Email: "console" logs emails (local development, no account needed), "mailgun" sends them
   MAIL_DRIVER: z.enum(['console', 'mailgun']).default('console'),
@@ -36,12 +39,20 @@ const envSchema = z.object({
   UPLOADS_DIR: z.string().default('uploads'),
   CLOUDINARY_URL: z.string().optional(),
 
-  OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL: z.string().default('gpt-4.1-mini'),
+  // AI matching (see docs/ai.md). Off unless AI_MATCHING_ENABLED=true; the LLM is chosen by LLM_PROVIDER
   AI_MATCHING_ENABLED: z
     .string()
-    .default('true')
+    .default('false')
     .transform((value) => value === 'true'),
+  AI_MATCHING_ON_APPLY: z.string().default('false'),
+  LLM_PROVIDER: z.enum(['groq', 'ollama', 'openrouter', 'openai', 'anthropic', 'custom']).default('groq'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_MIN_INTERVAL_MS: z.string().optional(),
+  // Older name, still read when LLM_PROVIDER=openai
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_MODEL: z.string().optional(),
 });
 
 const _env = envSchema

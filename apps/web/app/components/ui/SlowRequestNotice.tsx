@@ -30,7 +30,7 @@ export default function SlowRequestNotice({ active, delayMs = 4000 }: { active: 
         borderRadius: "12px",
         background: "#eff6ff",
         border: "1px solid #bfdbfe",
-        color: "#1e3a8a",
+        color: "#102b63",
         fontSize: "0.9rem",
       }}
     >

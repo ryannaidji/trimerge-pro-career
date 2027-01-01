@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import multer from 'multer';
+import { AppError } from '../../utils/app-error';
+import { profilePhotoService } from './candidate.service';
 import { requireAuth } from '../../middleware/auth';
 import { requireRole } from '../../middleware/roles';
 import { validateRequest } from '../../middleware/validate-request';
@@ -155,6 +158,59 @@ router.put(
   validateRequest(updateCandidateProfileSchema),
   updateMyCandidateProfile
 );
+
+// Profile photo: JPG, PNG or WebP up to 2 MB (the real type is checked from the bytes in storeFile)
+const photoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) return cb(new AppError('Use a JPG, PNG or WebP image', 400));
+    cb(null, true);
+  },
+});
+
+/**
+ * @swagger
+ * /api/v1/candidates/me/photo:
+ *   post:
+ *     summary: Upload or replace the candidate's profile photo (multipart field "photo")
+ *     tags: [Candidates]
+ *     security:
+ *       - bearerAuth: []
+ *   delete:
+ *     summary: Remove the profile photo (initials are shown instead)
+ *     tags: [Candidates]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post(
+  '/me/photo',
+  requireAuth,
+  requireRole('TALENT'),
+  (req, res, next) => {
+    photoUpload.single('photo')(req, res, (err: unknown) => {
+      if (err instanceof multer.MulterError) {
+        return next(new AppError(err.code === 'LIMIT_FILE_SIZE' ? 'The photo must be 2 MB or smaller' : `Upload error: ${err.message}`, 400));
+      }
+      next(err);
+    });
+  },
+  async (req, res, next) => {
+    try {
+      res.status(200).json(await profilePhotoService.upload(req.user!.userId, req.file));
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete('/me/photo', requireAuth, requireRole('TALENT'), async (req, res, next) => {
+  try {
+    res.status(200).json(await profilePhotoService.remove(req.user!.userId));
+  } catch (error) {
+    next(error);
+  }
+});
 
 /**
  * @swagger

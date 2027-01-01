@@ -10,7 +10,7 @@ import {
 const coreValues = [
   { icon: Heart, title: 'People First', description: 'We prioritize the well-being and growth of our team members above all else.', color: '#fee2e2', textColor: '#dc2626' },
   { icon: Lightbulb, title: 'Innovation Driven', description: 'We encourage creative thinking and bold ideas that push boundaries.', color: '#fef9c3', textColor: '#ca8a04' },
-  { icon: Users, title: 'Collaborative Spirit', description: 'We believe the best work happens when we work together as one team.', color: '#dbeafe', textColor: '#2563eb' },
+  { icon: Users, title: 'Collaborative Spirit', description: 'We believe the best work happens when we work together as one team.', color: '#dbeafe', textColor: '#1b3f8b' },
 ];
 
 // Describes what the platform actually does; no unverified claims (#14)
@@ -23,7 +23,7 @@ const benefits = [
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-white font-sans antialiased text-gray-900">
-      <section style={{ paddingTop: '5rem', paddingBottom: '4rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', background: 'linear-gradient(to bottom right, #07172e, #1d4ed8)' }}>
+      <section style={{ paddingTop: '5rem', paddingBottom: '4rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', background: 'linear-gradient(to bottom right, #0b1f44, #1b3f8b)' }}>
         <div style={{ maxWidth: '80rem', marginLeft: 'auto', marginRight: 'auto' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(18rem, 1fr))', gap: '1.5rem', alignItems: 'center' }}>
             <div style={{ color: 'white' }}>
@@ -37,7 +37,7 @@ export default function AboutPage() {
               <h2 style={{ fontSize: '1.5rem', color: '#111827', marginBottom: '1.25rem' }}>What the platform offers</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {[
-                  { label: 'Candidates', val: 'Profiles & applications', tone: '#2563eb' },
+                  { label: 'Candidates', val: 'Profiles & applications', tone: '#1b3f8b' },
                   { label: 'Employers', val: 'Job posting & review', tone: '#16a34a' },
                   { label: 'Accounts', val: 'Verified by email', tone: '#9333ea' },
                 ].map((stat) => (
@@ -60,7 +60,7 @@ export default function AboutPage() {
       <section style={{ paddingTop: '4.5rem', paddingBottom: '5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', backgroundColor: 'white' }}>
         <div style={{ maxWidth: '80rem', marginLeft: 'auto', marginRight: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#2563eb', borderRadius: '0.5rem' }}>
+            <div style={{ padding: '0.5rem', backgroundColor: '#1b3f8b', borderRadius: '0.5rem' }}>
               <Award style={{ width: '1.5rem', height: '1.5rem', color: 'white' }} />
             </div>
             <h2 style={{ fontSize: '1.875rem', fontWeight: 700 }}>Why TriMerge?</h2>
@@ -77,7 +77,7 @@ export default function AboutPage() {
       <section style={{ paddingTop: '0', paddingBottom: '5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', backgroundColor: 'white' }}>
         <div style={{ maxWidth: '80rem', marginLeft: 'auto', marginRight: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#2563eb', borderRadius: '0.5rem' }}>
+            <div style={{ padding: '0.5rem', backgroundColor: '#1b3f8b', borderRadius: '0.5rem' }}>
               <Heart style={{ width: '1.5rem', height: '1.5rem', color: 'white' }} />
             </div>
             <h2 style={{ fontSize: '1.875rem', fontWeight: 700 }}>Core values</h2>
@@ -99,7 +99,7 @@ export default function AboutPage() {
       <section style={{ paddingTop: '5rem', paddingBottom: '5rem', paddingLeft: '1.5rem', paddingRight: '1.5rem', backgroundColor: '#f8fafc' }}>
         <div style={{ maxWidth: '80rem', marginLeft: 'auto', marginRight: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-            <div style={{ padding: '0.5rem', backgroundColor: '#2563eb', borderRadius: '0.5rem' }}>
+            <div style={{ padding: '0.5rem', backgroundColor: '#1b3f8b', borderRadius: '0.5rem' }}>
               <Trophy style={{ width: '1.5rem', height: '1.5rem', color: 'white' }} />
             </div>
             <h2 style={{ fontSize: '1.875rem', fontWeight: 700 }}>How TriMergePRO Careers helps</h2>
@@ -109,14 +109,14 @@ export default function AboutPage() {
               <div key={benefit.title} style={{ backgroundColor: 'white', borderRadius: '0.75rem', padding: '1.5rem', border: '1px solid #e5e7eb',  marginBottom: '2rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
                   <div style={{ padding: '0.5rem', backgroundColor: 'rgba(37, 99, 235, 0.1)', borderRadius: '0.5rem' }}>
-                    <benefit.icon style={{ width: '1.5rem', height: '1.5rem', color: '#2563eb' }} />
+                    <benefit.icon style={{ width: '1.5rem', height: '1.5rem', color: '#1b3f8b' }} />
                   </div>
                   <h3 style={{ fontWeight: 600 }}>{benefit.title}</h3>
                 </div>
                 <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {benefit.items.map((item) => (
                     <li key={item} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#374151', fontSize: '0.875rem' }}>
-                      <div style={{ width: '0.375rem', height: '0.375rem', backgroundColor: '#2563eb', borderRadius: '50%' }} />
+                      <div style={{ width: '0.375rem', height: '0.375rem', backgroundColor: '#1b3f8b', borderRadius: '50%' }} />
                       {item}
                     </li>
                   ))}
@@ -128,10 +128,10 @@ export default function AboutPage() {
       </section>
 
       <section style={{ padding: '5rem 1.5rem' }}>
-        <div style={{ maxWidth: '64rem', marginLeft: 'auto', marginRight: 'auto', background: 'linear-gradient(to right, #2563eb, #4338ca)', borderRadius: '1.5rem', padding: '3rem', textAlign: 'center', color: 'white', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ maxWidth: '64rem', marginLeft: 'auto', marginRight: 'auto', background: 'linear-gradient(to right, #1b3f8b, #4338ca)', borderRadius: '1.5rem', padding: '3rem', textAlign: 'center', color: 'white', position: 'relative', overflow: 'hidden' }}>
           <h2 style={{ fontSize: '2.25rem', fontWeight: 700, marginBottom: '1rem', color: 'white' }}>Ready to explore the next step?</h2>
           <p style={{ fontSize: '1.125rem', marginBottom: '2rem', opacity: 0.9 }}>Browse open positions or create your free profile today.</p>
-          <Link href="/browse-jobs" style={{ padding: '1rem 2.5rem', backgroundColor: 'white', color: '#2563eb', fontWeight: 700, borderRadius: '0.75rem', border: 'none', cursor: 'pointer' }}>
+          <Link href="/browse-jobs" style={{ padding: '1rem 2.5rem', backgroundColor: 'white', color: '#1b3f8b', fontWeight: 700, borderRadius: '0.75rem', border: 'none', cursor: 'pointer' }}>
             View open positions
           </Link>
         </div>

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_URL } from "@/app/util/apiUrl";
+import RecruiterInvitations from "./RecruiterInvitations";
 
 type AdminUser = {
   _id: string;
@@ -74,7 +75,7 @@ function Pager({ p, onPage }: { p: Pagination | null; onPage: (page: number) => 
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<"users" | "jobs">("users");
+  const [tab, setTab] = useState<"users" | "jobs" | "invitations">("users");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   // Users state
@@ -147,7 +148,7 @@ export default function AdminDashboardPage() {
       return;
     }
     if (tab === "users") loadUsers();
-    else loadJobs();
+    else if (tab === "jobs") loadJobs();
     // Reload when the tab or a filter select changes; text search runs on submit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, userType, userStatus, jobStatus]);
@@ -183,29 +184,30 @@ export default function AdminDashboardPage() {
     }
   }
 
-  const tabBtn = (key: "users" | "jobs", label: string) => (
+  const tabBtn = (key: "users" | "jobs" | "invitations", label: string) => (
     <button
       type="button"
       role="tab"
       aria-selected={tab === key}
       onClick={() => { setMessage(null); setTab(key); }}
-      style={{ ...smallBtn, padding: "0.6rem 1.1rem", fontWeight: 600, background: tab === key ? "#1d4ed8" : "white", color: tab === key ? "white" : "#0f172a", borderColor: tab === key ? "#1d4ed8" : "#cbd5e1" }}
+      style={{ ...smallBtn, padding: "0.6rem 1.1rem", fontWeight: 600, background: tab === key ? "#1b3f8b" : "white", color: tab === key ? "white" : "#0f172a", borderColor: tab === key ? "#1b3f8b" : "#cbd5e1" }}
     >
       {label}
     </button>
   );
 
   return (
-    <div className="tp-container" style={{ padding: "3rem 0", display: "grid", gap: "1.5rem" }}>
+    <div className="tp-container" style={{ padding: "3rem 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.5rem" }}>
       <header>
         <div className="tp-kicker">Administration</div>
         <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", margin: "0.3rem 0 0" }}>Admin Dashboard</h1>
-        <p style={{ color: "var(--tp-muted)", marginTop: "0.4rem" }}>Manage accounts and moderate job postings.</p>
+        <p style={{ color: "var(--tp-muted)", marginTop: "0.4rem" }}>Manage accounts, invite TriMerge recruiters and moderate job postings.</p>
       </header>
 
       <div role="tablist" aria-label="Admin sections" style={{ display: "flex", gap: "0.5rem" }}>
         {tabBtn("users", "Users")}
         {tabBtn("jobs", "Jobs")}
+        {tabBtn("invitations", "Recruiter invitations")}
       </div>
 
       <div aria-live="polite">
@@ -217,7 +219,9 @@ export default function AdminDashboardPage() {
       </div>
 
       <section className="tp-card" style={{ padding: "1.25rem", overflowX: "auto" }}>
-        {tab === "users" ? (
+        {tab === "invitations" ? (
+          <RecruiterInvitations onMessage={setMessage} />
+        ) : tab === "users" ? (
           <>
             <form onSubmit={(e) => { e.preventDefault(); loadUsers(1); }} style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem", marginBottom: "1rem" }}>
               <label className="sr-only" htmlFor="user-search">Search users</label>
@@ -254,7 +258,7 @@ export default function AdminDashboardPage() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u._id}>
-                    <td style={cell}>{[u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(" ") || "—"}{u.profile?.companyName ? <div style={{ color: "#64748b", fontSize: "0.8rem" }}>{u.profile.companyName}</div> : null}</td>
+                    <td style={cell}>{[u.profile?.firstName, u.profile?.lastName].filter(Boolean).join(" ") || "—"}{u.profile?.companyName ? <div style={{ color: "#5b6475", fontSize: "0.8rem" }}>{u.profile.companyName}</div> : null}</td>
                     <td style={cell}>{u.email}</td>
                     <td style={cell}>{ACCOUNT_LABEL[u.accountType]}</td>
                     <td style={cell}>{u.status.replace("_", " ").toLowerCase()}</td>
@@ -274,7 +278,7 @@ export default function AdminDashboardPage() {
                   </tr>
                 ))}
                 {!loading && users.length === 0 && (
-                  <tr><td colSpan={6} style={{ ...cell, textAlign: "center", color: "#64748b" }}>No users found.</td></tr>
+                  <tr><td colSpan={6} style={{ ...cell, textAlign: "center", color: "#5b6475" }}>No users found.</td></tr>
                 )}
               </tbody>
             </table>
@@ -324,14 +328,14 @@ export default function AdminDashboardPage() {
                   </tr>
                 ))}
                 {!loading && jobs.length === 0 && (
-                  <tr><td colSpan={5} style={{ ...cell, textAlign: "center", color: "#64748b" }}>No jobs found.</td></tr>
+                  <tr><td colSpan={5} style={{ ...cell, textAlign: "center", color: "#5b6475" }}>No jobs found.</td></tr>
                 )}
               </tbody>
             </table>
             <Pager p={jobsPage} onPage={loadJobs} />
           </>
         )}
-        {loading && <p role="status" style={{ marginTop: "1rem", color: "#64748b" }}>Loading…</p>}
+        {loading && <p role="status" style={{ marginTop: "1rem", color: "#5b6475" }}>Loading…</p>}
       </section>
     </div>
   );
