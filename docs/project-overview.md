@@ -198,7 +198,184 @@ Checked in the code on 2027-01-01. ✅ done · 🟡 partly done or built differe
 1. Save and show screening answers, and finish the job-posting gaps (quick wins the client asked for).
 2. Get the client's decision on the AI provider (Claude Haiku: a few cents per job; Groq or Ollama: free) and turn
    on the AI ranking.
-3. Build the Azure environment and switch email and file storage to real providers.
+3. Deploy on Azure: GitHub Container Registry, Azure services, emails, LLM and admin access (details in section 8).
 4. Recruiting automation: interview invitations and scheduling, then the Interviews and Analytics pages.
 5. Connect the AI interview avatar to the site.
 6. Fix D21 (tokens in httpOnly cookies) before launch.
+
+## 8. Deployment plan on Azure (next steps)
+
+Target: everything in TriMerge's Azure subscription, resource group `rg-trimerge-careers`, region East US 2, budget
+alert at $50 per month (estimate: about $21 to $37 per month). Access is already planned in the Azure setup session
+(Dec 11, 2026): Gerri stays Owner; Ryan is Contributor on the resource group only.
+
+### 8.1 GitHub Container Registry (Docker images)
+
+The CD workflow (`.github/workflows/cd.yml`) already builds two images, `trimerge-api` and `trimerge-web`, and
+publishes them to GitHub Container Registry (`ghcr.io/<owner>/trimerge-api`, `ghcr.io/<owner>/trimerge-web`).
+To set it up on the TriMergeTech repository:
+
+1. **Organization settings > Actions > General > Workflow permissions:** allow "Read and write permissions", so
+   the workflow's `GITHUB_TOKEN` can publish packages.
+2. **Trigger:** CD runs on pushes to `main` and on version tags (`v1.0.0`). Once the branch `trimergepro-career`
+   is approved, merge it into the branch TriMerge uses for production (or add it to the `on.push.branches` list),
+   then tag releases.
+3. **Repository variables** (Settings > Secrets and variables > Actions > Variables), read at build time by the
+   website image. Without them the image falls back to the old Render and Netlify addresses:
+   - `NEXT_PUBLIC_API_URL` = the API's public address (for example `https://api.careers.trimergeconsulting.com`)
+   - `NEXT_PUBLIC_SITE_URL` = the website's public address (for example `https://careers.trimergeconsulting.com`)
+4. **Package visibility:** keep the packages **private** (Organization > Packages > Package settings) and link
+   them to the repository.
+5. **Pull access for Azure:** create a GitHub token (fine-grained, or classic with `read:packages` only) owned by
+   a TriMerge service account, store it in Key Vault, and give it to Container Apps as registry credentials
+   for `ghcr.io`.
+
+GitHub Container Registry is free for this use. It replaces the Azure Container Registry (Basic, about $5 per
+month) planned in December; Azure Container Registry stays an option if TriMerge prefers to keep everything in
+Azure (then add the `AcrPull` role to the apps' managed identities).
+
+### 8.2 Azure services to create
+
+| Service | Use | Tier (start) |
+|---|---|---|
+| Azure Container Apps (environment + 2 apps: `api`, `web`) | Runs the two Docker images, HTTPS, scaling | Consumption |
+| Azure Database for PostgreSQL – Flexible Server | The database (PostgreSQL 17) | Burstable B1ms, automatic backups (7 days) |
+| Azure Storage account (Blob Storage) | Resumes and profile photos, private container | Standard LRS, Hot |
+| Azure Key Vault | Secrets (database password, JWT secrets, GitHub pull token, email and LLM keys) | Standard |
+| Azure Communication Services + Email Communication Services | Sending emails (see 8.4) | Pay per email |
+| Azure OpenAI in Azure AI Foundry | LLM for the AI ranking (see 8.5) | Pay per token, small model |
+| Log Analytics workspace + Application Insights | Logs, errors, alerts | Pay per GB, low volume |
+| Microsoft Entra ID | Access for TriMerge people to the Azure portal (see 8.6) | Included |
+| Cost Management budget | Email alerts at 50 %, 80 %, 100 % | Free |
+
+Resource providers to register once by the subscription Owner: `Microsoft.App`, `Microsoft.DBforPostgreSQL`,
+`Microsoft.Storage`, `Microsoft.KeyVault`, `Microsoft.Communication`, `Microsoft.CognitiveServices`,
+`Microsoft.OperationalInsights`, `Microsoft.Insights` (plus `Microsoft.ContainerRegistry` if ACR is used).
+
+### 8.3 Configuration to do
+
+**Code changes before the first deployment**
+
+| Change | Why |
+|---|---|
+| New `STORAGE_DRIVER=azure` (Blob Storage) in `apps/api/src/lib/storage.ts` | Files on the container's disk are lost at each restart; today only `local` and `cloudinary` exist |
+| New `MAIL_DRIVER=azure` (Azure Communication Services Email) | Today only `console` and `mailgun` exist (see 8.4) |
+| Check that `LLM_PROVIDER=custom` works with the Azure OpenAI endpoint | See 8.5 |
+| Optional: add a deploy job to `cd.yml` (update the Container Apps to the new image tag) | Deployments without manual steps |
+
+**Environment variables of the `api` app** (secrets come from Key Vault, read through the app's managed identity
+with the `Key Vault Secrets User` role):
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | PostgreSQL connection string with `sslmode=require` (secret) |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Two long random values (secrets) |
+| `CORS_ORIGIN` | The website's HTTPS address only |
+| `PUBLIC_API_URL`, `WEB_APP_URL` | The API's and website's public addresses |
+| `MAIL_DRIVER` and email settings | See 8.4 |
+| `STORAGE_DRIVER` and Blob settings | `azure`, storage account name, container name |
+| `AI_MATCHING_ENABLED`, `LLM_*`, `AI_MATCHING_MONTHLY_LIMIT` | See 8.5 |
+
+**Other settings**
+
+- PostgreSQL: allow connections only from the Container Apps environment (private network or firewall rule),
+  TLS required, a database user for the app that is not the server administrator. The API applies the SQL
+  migrations by itself at startup.
+- Blob Storage: private container `resumes`, no public access; the `api` app gets the `Storage Blob Data
+  Contributor` role through its managed identity (no key stored).
+- Domain and HTTPS: DNS records for the website and the API (for example `careers.` and `api.careers.` under
+  TriMerge's domain), managed certificates in Container Apps. Needs TriMerge's domain registrar access.
+- Backups: PostgreSQL automatic backups (check the restore once), Blob soft delete, steps in
+  [backup-and-recovery.md](backup-and-recovery.md).
+- Monitoring: Container Apps logs to Log Analytics, an alert when the API returns errors or restarts.
+
+### 8.4 How emails will be sent with Azure
+
+Emails sent by the platform: email verification codes, password reset codes, recruiter invitations, and later
+interview invitations.
+
+1. Create an **Email Communication Services** resource and add a **custom domain** (for example
+   `careers.trimergeconsulting.com`, or TriMerge's main domain).
+2. Prove TriMerge owns the domain and protect it against spoofing: add the TXT, **SPF**, **DKIM** (two CNAME
+   records) and a **DMARC** record that Azure shows, in TriMerge's DNS.
+3. Create the sender address, for example `careers@trimergeconsulting.com` (the address used on every page of the
+   site) or `no-reply@careers.trimergeconsulting.com`.
+4. Connect the email domain to an **Azure Communication Services** resource.
+5. In the API, add the `azure` email driver using the `@azure/communication-email` package, authenticated with the
+   API's managed identity (or the connection string kept in Key Vault). Settings: `MAIL_DRIVER=azure`, the
+   endpoint, and the sender address.
+6. Test: sign-up code, password reset and recruiter invitation reach Gmail and Outlook inboxes (not spam).
+
+Cost: pay per email sent (a fraction of a cent each; check current Azure pricing). Mailgun stays possible as an
+alternative: its driver already exists (`MAIL_DRIVER=mailgun`). Azure blocks outgoing SMTP on port 25, so an API
+(ACS or Mailgun) is the way to send.
+
+### 8.5 How LLMs will be used in Azure for the AI ranking of candidates
+
+The AI ranking is already built (Candidates > AI ranking: Top 5 / 10 / 20, % match, requirements met and
+missing, short summary). It only needs an LLM.
+
+1. In **Azure AI Foundry**, create an Azure OpenAI resource in East US 2 and **deploy a small model** (for
+   example a "mini" GPT model; Claude models are also offered in Azure AI Foundry). The deployment name is the
+   model name the API uses.
+2. Connect the API through the existing swappable client (`apps/api/src/modules/ai-matching/llm-client.ts`),
+   which speaks the OpenAI-compatible API:
+   - `AI_MATCHING_ENABLED=true`
+   - `LLM_PROVIDER=custom`
+   - `LLM_BASE_URL=https://<resource>.openai.azure.com/openai/v1/`
+   - `LLM_MODEL=<deployment name>`
+   - `LLM_API_KEY` = the resource key, kept in Key Vault (later: managed identity without a key)
+   - `AI_MATCHING_MONTHLY_LIMIT` = the monthly number of evaluations allowed (default 500)
+3. How a ranking works: a recruiter opens a job and clicks "Score applicants". For each applicant the API sends
+   the job description, the resume text and the screening answers, and gets back a score from 0 to 100,
+   requirements met and missing, and a short explanation. Results are saved, so each resume is scored once per
+   job.
+4. Safeguards already in place: the score is **advisory** (a person decides), a monthly cap, no call when AI is
+   turned off, errors saved on the application instead of blocking the page.
+5. Why Azure: the data stays in TriMerge's own Azure subscription; Azure OpenAI does not use customers' prompts
+   to train models, and the cost appears on the same Azure bill and budget alerts.
+6. Before launch: mention automated resume analysis in the Privacy Policy, test the scores on sample jobs, and
+   check them for bias (location, gaps, age).
+
+Cost: a few cents per job with a small model (about 3,500 tokens in and 300 out per applicant).
+
+### 8.6 How TriMerge administrators will get admin access
+
+**On the website (admin role in the platform)**
+
+1. **First admin:** after the first deployment, run the existing script once inside the `api` container
+   (`node dist/scripts/create-admin.js`, with `ADMIN_EMAIL` and a temporary `ADMIN_PASSWORD` of 12 characters
+   or more), for example with `az containerapp exec` or a one-off Container Apps job. The password is given to
+   the person privately, and they change it at first login (Settings > Change password).
+2. **Other admins:** same script for each person, or a small addition so an admin can invite another admin from
+   the "Recruiter invitations" tab (today invitations create recruiter accounts only).
+3. **Recruiters:** admins invite them from `/admin` > Recruiter invitations (already built).
+4. **Removing access:** suspend the account in `/admin` (the person is signed out).
+5. **Recommended before launch:** two-step sign-in (MFA) for admin accounts, and named accounts only (no shared
+   admin password), as asked in the assignment.
+
+**On Azure (managing the infrastructure)**
+
+| Who | Azure role | Scope |
+|---|---|---|
+| Gerri (business owner) | Owner | Subscription |
+| TriMerge IT / technical admin | Contributor | Resource group `rg-trimerge-careers` |
+| Developers (Ryan, interns) | Contributor + limited Role Based Access Control Administrator | Resource group only |
+| People who only follow costs | Cost Management Reader | Subscription |
+| People who only read logs | Reader + Log Analytics Reader | Resource group |
+
+Each person uses their own Microsoft Entra ID account with two-step sign-in; access is removed in one click
+(Access control (IAM) > Role assignments > Remove).
+
+**On GitHub:** TriMerge admins are owners of the TriMergeTech organization; developers get "Write" on the
+repository; branch protection on the production branch (pull requests and passing checks required).
+
+### 8.7 Order of work
+
+1. GitHub: workflow permissions, repository variables, private packages, pull token (8.1).
+2. Code: Blob Storage and Azure email drivers, tests (8.3, 8.4).
+3. Azure: PostgreSQL, Storage, Key Vault, Log Analytics, Container Apps environment (8.2).
+4. Deploy `api` then `web`, create the first admin (8.6), test the five user workflows on the live address.
+5. Email domain (DNS) and custom domain with HTTPS.
+6. Azure OpenAI deployment and AI ranking turned on after TriMerge approves the budget (8.5).
