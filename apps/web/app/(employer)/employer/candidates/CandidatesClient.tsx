@@ -121,6 +121,11 @@ function ManageCandidates({ jobId, onNotice }: {
   onNotice: (n: { kind: "ok" | "error"; text: string } | null) => void;
 }) {
   const [stage, setStage] = useState<"" | Stage>("");
+  // ?stage=SHORTLISTED (links from the Home pipeline) opens that hiring stage
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("stage");
+    if (STAGES.some((s) => s.value === wanted)) setStage(wanted as Stage);
+  }, []);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [interest, setInterest] = useState("");

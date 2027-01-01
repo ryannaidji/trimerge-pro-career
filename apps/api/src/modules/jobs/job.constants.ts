@@ -9,6 +9,8 @@ export const PAY_DISPLAYS = ['RANGE', 'STARTING', 'MAXIMUM', 'EXACT'] as const;
 export const PAY_RATES = ['HOUR', 'DAY', 'WEEK', 'MONTH', 'YEAR'] as const;
 export const APPLICATION_METHODS = ['PLATFORM', 'EMAIL'] as const;
 export const RESUME_REQUIREMENTS = ['REQUIRED', 'OPTIONAL'] as const;
+// Experience the job asks for (Browse jobs filter, docs/job-search-filters.md)
+export const EXPERIENCE_LEVELS = ['NO_EXPERIENCE', 'ENTRY', 'MID', 'SENIOR'] as const;
 
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 export type LocationType = (typeof LOCATION_TYPES)[number];
@@ -17,3 +19,4 @@ export type PayDisplay = (typeof PAY_DISPLAYS)[number];
 export type PayRate = (typeof PAY_RATES)[number];
 export type ApplicationMethod = (typeof APPLICATION_METHODS)[number];
 export type ResumeRequirement = (typeof RESUME_REQUIREMENTS)[number];
+export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];

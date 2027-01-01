@@ -2,7 +2,7 @@ import { ALL_DEPARTMENTS } from './departments';
 import { z } from 'zod';
 
 import {
-  APPLICATION_METHODS, EMPLOYMENT_TYPES, HIRING_TIMEFRAMES, LOCATION_TYPES,
+  APPLICATION_METHODS, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, HIRING_TIMEFRAMES, LOCATION_TYPES,
   PAY_DISPLAYS, PAY_RATES, RESUME_REQUIREMENTS,
 } from './job.constants';
 
@@ -28,6 +28,7 @@ const applicationSettingsSchema = z.object({
 // Fields added by the job-post wizard; all optional so older clients keep working.
 const wizardFields = {
   locationType: z.enum(LOCATION_TYPES).optional(),
+  experienceLevel: z.enum(EXPERIENCE_LEVELS).nullable().optional(),
   residencyRequired: z.boolean().optional(),
   usCitizenRequired: z.boolean().optional(),
   numberOfHires: z.number().int().min(1).max(1000).optional(),
@@ -78,6 +79,12 @@ export const listJobsQuerySchema = z.object({
   department: departmentEnum.optional(),
   location: z.string().trim().optional(),
   search: z.string().trim().optional(),
+  // Browse jobs filters (docs/job-search-filters.md)
+  radius: z.coerce.number().int().min(0).max(200).optional(), // miles around `location`; 0 = that city only
+  payMin: z.coerce.number().int().min(0).max(10_000_000).optional(), // yearly pay, hourly pay counts 2,080 hours
+  experienceLevel: z.enum(EXPERIENCE_LEVELS).optional(),
+  postedWithin: z.coerce.number().int().min(1).max(365).optional(), // days
+  sort: z.enum(['relevance', 'date']).optional(), // relevance by default
 });
 
 // GET /jobs/employer/my-jobs (employer portal jobs table)

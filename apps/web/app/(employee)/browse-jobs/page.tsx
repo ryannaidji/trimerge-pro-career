@@ -1,507 +1,90 @@
 "use client"
 
-// Fallback country dataset (kept at module scope so it's stable for hooks deps)
-const FALLBACK_COUNTRIES: { country: string; cities?: string[] }[] = [
-  { country: 'Nigeria', cities: ['Lagos', 'Abuja'] },
-  { country: 'United States', cities: ['Austin', 'Miami', 'Remote'] },
-]
-
-
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+// Find jobs: a navy banner with the "What / Where" search, the filter pills under it, then the
+// jobs on the left and the selected job's full description on the right. On phones a job opens
+// full screen. See docs/browse-jobs-layout.md. Author: Ryan Naidji
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Search, MapPin, X } from 'lucide-react';
 import { authFetch } from '@/app/util/session';
-import { fetchLocations } from '@/app/util/locations';
-// avoid useSearchParams (requires Suspense boundary) — read from window.location in effects instead
 import SlowRequestNotice from '@/app/components/ui/SlowRequestNotice';
-import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
-import { JobCard } from '@/app/components/ui/JobCard';
-import { JobDetailDrawer } from '@/app/components/ui/JobDetailDrawer';
+import { JOB_DEPARTMENTS } from '@/app/util/departments';
+import { JobDetails, jobPay, postedAgo, type JobDetail } from '@/app/components/ui/JobDetails';
+import { JOB_TYPE_OPTIONS, labelOf } from '@/app/util/jobPostOptions';
 import { ApplicationWizard } from '@/app/components/ui/ApplicationWizard';
+import FilterDropdown from '@/app/components/ui/FilterDropdown';
 import { useGetJobs } from '@/hooks/useGetJobs';
 import { useGetPublicJobs } from '@/hooks/useGetPublicJobs';
-import { useCreateJob } from '@/hooks/useCreateJob';
 import { useUser } from '@/contexts/userContext/userContext';
+import LocationAutocomplete from '@/app/components/ui/LocationAutocomplete';
+import { locateUser } from '@/app/util/userLocation';
+
+// Filter choices (docs/job-search-filters.md). Empty value = no filter.
+type Option = { value: string; label: string };
+const DATE_FILTERS: Option[] = [
+  { value: '1', label: 'Last 24 hours' }, { value: '3', label: 'Last 3 days' }, { value: '7', label: 'Last 7 days' }, { value: '14', label: 'Last 14 days' },
+];
+const DISTANCE_OPTIONS: Option[] = [
+  { value: '0', label: 'Exact location only' },
+  ...[5, 10, 25, 50, 100].map((n) => ({ value: String(n), label: `Within ${n} miles` })),
+];
+const PAY_OPTIONS: Option[] = [30000, 50000, 75000, 100000, 125000, 150000].map((n) => ({ value: String(n), label: `$${n.toLocaleString('en-US')}+ a year` }));
+const JOB_TYPE_FILTERS: Option[] = [
+  { value: 'FULL_TIME', label: 'Full-time' }, { value: 'PART_TIME', label: 'Part-time' }, { value: 'CONTRACT', label: 'Contract' },
+  { value: 'TEMPORARY', label: 'Temporary' }, { value: 'INTERNSHIP', label: 'Internship' },
+];
+const EXPERIENCE_FILTERS: Option[] = [
+  { value: 'NO_EXPERIENCE', label: 'No experience needed' }, { value: 'ENTRY', label: 'Entry level' },
+  { value: 'MID', label: 'Mid level' }, { value: 'SENIOR', label: 'Senior level' },
+];
+
+type Job = JobDetail & { _id: string; title: string; status?: string; department?: string };
+
+// Two columns from 900px wide; read with useSyncExternalStore so the first render matches the server
+const WIDE = '(min-width: 900px)';
+const subscribeWide = (cb: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+};
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
+
+const jobsIn = (res: unknown) => (res && typeof res === 'object' && Array.isArray((res as { jobs?: unknown }).jobs))
+  ? (res as { jobs: unknown[] }).jobs as Job[]
+  : [];
+const totalIn = (res: unknown) => (res as { pagination?: { total?: number } } | null)?.pagination?.total ?? null;
+const jobId = (j: Job) => String(j._id ?? j.id);
 
 function BrowseJobs() {
-  const {state} = useUser()
+  const { state } = useUser();
+  const { fetchJobs } = useGetJobs();
+  const { fetchJobs: fetchPublicJobs, fetchJobById } = useGetPublicJobs();
 
-
-
-  // Job shape as actually returned by the public/authenticated jobs APIs
-  interface Job {
-    _id: string;
-    id?: string;
-    employerId?: string;
-    title: string;
-    description: string;
-    requirements?: string;
-    location?: string;
-    employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP' | string;
-    salaryMin?: number;
-    salaryMax?: number;
-    currency?: string;
-    skills?: string[];
-    benefits?: string[];
-    applicationQuestions?: string[];
-    status?: 'OPEN' | 'CLOSED' | 'DRAFT' | string;
-    // department will be shown with a default for now
-    department?: string;
-    // Optional display fields used by the detail drawer
-    isNew?: boolean;
-    salary?: string;
-    createdAt?: string;
-    updatedAt?: string;
-  }
-
-  // Type for the detail drawer (subset/overlap of API job)
-  type DrawerJob = {
-    _id?: string;
-    id?: string;
-    employerId?: string;
-    title?: string;
-    department?: string;
-    location?: string;
-    status?: string;
-    description?: string;
-    requirements?: string;
-    employmentType?: string;
-    salary?: string;
-    salaryMin?: number;
-    salaryMax?: number;
-    currency?: string;
-    skills?: string[];
-    benefits?: string[];
-    applicationQuestions?: string[];
-    createdAt?: string;
-    updatedAt?: string;
-  };
-
-  type RankedJob = Job & {
-    matchScore?: number;
-    isTopMatch?: boolean;
-  };
-
-  const extractCandidateSkills = (profile: unknown): string[] => {
-    if (!profile || typeof profile !== 'object') return [];
-    const record = profile as Record<string, unknown>;
-    const rawSkills = record.skills ?? record.skillset ?? record.stack;
-
-    if (Array.isArray(rawSkills)) {
-      return rawSkills
-        .map((skill) => String(skill).trim())
-        .filter(Boolean);
-    }
-
-    if (typeof rawSkills === 'string') {
-      return rawSkills
-        .split(',')
-        .map((skill) => skill.trim())
-        .filter(Boolean);
-    }
-
-    return [];
-  };
-
-  const normalizeSkill = (value: string) => value.trim().toLowerCase();
-
-  const SKILL_SUGGESTIONS = ['JavaScript','TypeScript','React','Node.js','Python','Django','AWS','Docker','Kubernetes','SQL','PostgreSQL','GraphQL','REST','CSS','HTML','Next.js','Tailwind CSS','Java','C#','Go']
-
-  const calculateMatchScore = (job: Job, candidateSkills: string[]) => {
-    const jobSkills = Array.isArray(job.skills) ? job.skills : [];
-    if (candidateSkills.length === 0 || jobSkills.length === 0) return 0;
-
-    const candidateSet = new Set(candidateSkills.map(normalizeSkill));
-    const matchedSkills = jobSkills.filter((skill) => candidateSet.has(normalizeSkill(String(skill))));
-    const uniqueJobSkills = new Set(jobSkills.map((skill) => normalizeSkill(String(skill))));
-
-    if (uniqueJobSkills.size === 0) return 0;
-
-    return Math.round((matchedSkills.length / uniqueJobSkills.size) * 100);
-  };
-
+  // What the user types, and what is searched: results follow the typing after a short pause
+  const [whatInput, setWhatInput] = useState('');
+  const [whereInput, setWhereInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [locationTerm, setLocationTerm] = useState('');
+  const [filterDepartment, setFilterDepartment] = useState('');
+  const [filterType, setFilterType] = useState('');
+  const [filterPay, setFilterPay] = useState('');
+  const [filterRadius, setFilterRadius] = useState('');
+  const [filterExperience, setFilterExperience] = useState('');
+  const [filterDate, setFilterDate] = useState('');
+  const [sort, setSort] = useState<'relevance' | 'date'>('relevance');
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState('');
+
+  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [jobTotal, setJobTotal] = useState<number | null>(null);
+  const [jobPage, setJobPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [applyingToJob, setApplyingToJob] = useState<Job | null>(null);
-  const { fetchJobs } = useGetJobs()
-  const { fetchJobs: fetchPublicJobs, fetchJobById } = useGetPublicJobs()
-
-  // Fetch full job detail before opening wizard so applicationQuestions are present
-  async function handleApply() {
-    if (!selectedJob) return;
-    const jobId = String((selectedJob as { _id?: string; id?: string })._id ?? (selectedJob as { id?: string }).id ?? '');
-    if (jobId) {
-      const full = await fetchJobById(jobId);
-      if (full) { setApplyingToJob(full as Job); return; }
-    }
-    setApplyingToJob(selectedJob);
-  }
-
-  const [jobs, setJobs] = useState<Job[] | null>(null)
-  const [loadingJobs, setLoadingJobs] = useState(true)
-  const [filterDepartment, setFilterDepartment] = useState('')
-  const [filterType, setFilterType] = useState('')
-  const [jobTotal, setJobTotal] = useState<number | null>(null)
-  const [jobPage, setJobPage] = useState(1)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set())
-  const { createJob, loading: creating, error: createError, setError: setCreateError } = useCreateJob()
-  const [showCreateModal, setShowCreateModal] = useState(false)
-
-  // form state for create job
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [requirements, setRequirements] = useState('')
-  const [locationInput, setLocationInput] = useState('')
-  type CountryInfo = { country: string; cities?: string[] }
-  const [countriesData, setCountriesData] = useState<CountryInfo[] | null>(null)
-  const [countriesLoading, setCountriesLoading] = useState(false)
-  const [country, setCountry] = useState('')
-  const [statesForCountry, setStatesForCountry] = useState<string[] | null>(null)
-  const [_statesLoading, setStatesLoading] = useState(false)
-  const [stateProvince, setStateProvince] = useState('')
-  const [citiesForState, setCitiesForState] = useState<string[] | null>(null)
-  const [_citiesLoading, setCitiesLoading] = useState(false)
-  const [city, setCity] = useState('')
-
-  // Salary slider bounds (numbers in local currency units)
-  const SALARY_MIN = 0
-  const SALARY_MAX = 300000
-  const SALARY_STEP = 500
-  const [salaryMinNum, setSalaryMinNum] = useState(30000)
-  const [salaryMaxNum, setSalaryMaxNum] = useState(120000)
-  const [activeThumb, setActiveThumb] = useState<'min' | 'max' | null>(null)
-  const trackRef = useRef<HTMLDivElement | null>(null)
-  const activeThumbRef = useRef<'min' | 'max' | null>(null)
-  const valueFromPointer = (clientX: number) => {
-    const rect = trackRef.current?.getBoundingClientRect()
-    if (!rect) return SALARY_MIN
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
-    const raw = SALARY_MIN + ratio * salaryRangeWidth
-    const stepped = Math.round(raw / SALARY_STEP) * SALARY_STEP
-    return Math.min(SALARY_MAX, Math.max(SALARY_MIN, stepped))
-  }
-
-  const onPointerMove = (e: PointerEvent) => {
-    const thumb = activeThumbRef.current
-    if (!thumb) return
-    const val = valueFromPointer(e.clientX)
-    if (thumb === 'min') {
-      const newMin = Math.min(val, salaryMaxNum)
-      setSalaryMinNum(newMin)
-      setSalaryMin(String(newMin))
-    } else {
-      const newMax = Math.max(val, salaryMinNum)
-      setSalaryMaxNum(newMax)
-      setSalaryMax(String(newMax))
-    }
-  }
-
-  const onPointerUp = () => {
-    setActiveThumb(null)
-    activeThumbRef.current = null
-    window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerup', onPointerUp)
-  }
-
-  const onPointerDownTrack = (e: React.PointerEvent) => {
-    const clientX = e.clientX
-    const val = valueFromPointer(clientX)
-    // choose nearest thumb
-    const distMin = Math.abs(val - salaryMinNum)
-    const distMax = Math.abs(val - salaryMaxNum)
-    const thumb = distMin <= distMax ? 'min' : 'max'
-    setActiveThumb(thumb)
-    // set initial value
-    if (thumb === 'min') {
-      const newMin = Math.min(val, salaryMaxNum)
-      setSalaryMinNum(newMin)
-      setSalaryMin(String(newMin))
-    } else {
-      const newMax = Math.max(val, salaryMinNum)
-      setSalaryMaxNum(newMax)
-      setSalaryMax(String(newMax))
-    }
-    // attach global listeners
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp)
-  }
-
-  const startThumbDrag = (thumb: 'min' | 'max', e: React.PointerEvent<HTMLButtonElement>) => {
-    e.preventDefault()
-    e.stopPropagation()
-
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {
-      // ignore capture errors in older browsers
-    }
-
-    const val = valueFromPointer(e.clientX)
-    setActiveThumb(thumb)
-    activeThumbRef.current = thumb
-
-    if (thumb === 'min') {
-      const newMin = Math.min(val, salaryMaxNum)
-      setSalaryMinNum(newMin)
-      setSalaryMin(String(newMin))
-    } else {
-      const newMax = Math.max(val, salaryMinNum)
-      setSalaryMaxNum(newMax)
-      setSalaryMax(String(newMax))
-    }
-
-    window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerUp)
-  }
-
-  // Skill suggestion UI state
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [suggestionIndex, setSuggestionIndex] = useState(-1)
-  const [showSkillSuggestions, setShowSkillSuggestions] = useState(false)
-
-  // Basic fallback if remote load fails
-  const FALLBACK_COUNTRIES = [{ country: 'Nigeria', cities: ['Lagos', 'Abuja'] }, { country: 'United States', cities: ['Austin', 'Miami', 'Remote'] }]
-
-  useEffect(() => {
-    // Sync the textual location used by the backend
-    if (!country) return
-    if (stateProvince) {
-      // defer to avoid synchronous setState within effect
-      setTimeout(() => setLocationInput(city ? `${city}, ${stateProvince}, ${country}` : `${stateProvince}, ${country}`), 0)
-    } else {
-      setTimeout(() => setLocationInput(city ? `${city}, ${country}` : country), 0)
-    }
-  }, [country, stateProvince, city])
-
-  useEffect(() => {
-    // Load countries list when the create modal opens
-    if (!showCreateModal) return
-    if (countriesData || countriesLoading) return
-    // defer loading state update to avoid synchronous setState in effect
-    setTimeout(() => setCountriesLoading(true), 0)
-    fetchLocations('countries')
-      .then(res => res.json())
-      .then((json) => {
-        const list = Array.isArray(json?.data) ? json.data : null
-        if (Array.isArray(list)) {
-          const normalized = list.map((c: { country: string; cities?: unknown }) => ({ country: c.country, cities: Array.isArray(c.cities) ? (c.cities as string[]) : [] }))
-          setCountriesData(normalized)
-          if (normalized.length > 0) {
-            setCountry(normalized[0].country)
-            setCity(normalized[0].cities[0] ?? '')
-          }
-        } else {
-          setCountriesData(FALLBACK_COUNTRIES)
-          setCountry(FALLBACK_COUNTRIES[0].country)
-          setCity(FALLBACK_COUNTRIES[0].cities[0])
-        }
-      })
-      .catch(() => {
-        setCountriesData(FALLBACK_COUNTRIES)
-        setCountry(FALLBACK_COUNTRIES[0].country)
-        setCity(FALLBACK_COUNTRIES[0].cities[0])
-      })
-      .finally(() => setTimeout(() => setCountriesLoading(false), 0))
-  }, [showCreateModal, countriesData, countriesLoading])
-
-  // When country changes, attempt to load administrative states for that country.
-  useEffect(() => {
-    if (!showCreateModal || !country) return
-  setTimeout(() => setStatesLoading(true), 0)
-  setStatesForCountry(null)
-  setCitiesForState(null)
-  setStateProvince('')
-
-    fetchLocations('countries/states', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ country }),
-    })
-      .then(res => res.json())
-      .then((json) => {
-        const states = json?.data?.states ?? json?.data ?? null
-        if (Array.isArray(states) && states.length > 0) {
-          const names = states.map((s: string | { name?: string; state?: string }) => (typeof s === 'string' ? s : s.name || s.state || ''))
-          if (country === 'United States' && !names.includes('District of Columbia')) {
-            names.push('District of Columbia')
-            names.sort()
-          }
-          setStatesForCountry(names)
-          setStateProvince(names[0] ?? '')
-        } else {
-          // No states available: fall back to country-level cities
-          const cent = (countriesData ?? FALLBACK_COUNTRIES).find(c => c.country === country)
-          setStatesForCountry(null)
-          setCitiesForState(cent?.cities ?? null)
-          setCity(cent?.cities?.[0] ?? '')
-        }
-      })
-      .catch(() => {
-        const cent = (countriesData ?? FALLBACK_COUNTRIES).find(c => c.country === country)
-        setStatesForCountry(null)
-        setCitiesForState(cent?.cities ?? null)
-        setCity(cent?.cities?.[0] ?? '')
-      })
-    .finally(() => setTimeout(() => setStatesLoading(false), 0))
-  }, [country, showCreateModal, countriesData])
-
-  // When state/province changes, attempt to load cities for that state
-  useEffect(() => {
-    if (!showCreateModal || !country) return
-    if (!stateProvince) return
-    if (stateProvince === 'District of Columbia') {
-      setCitiesForState(['District of Columbia'])
-      setCity('District of Columbia')
-      return
-    }
-  setTimeout(() => setCitiesLoading(true), 0)
-  setCitiesForState(null)
-
-    fetchLocations('countries/state/cities', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ country, state: stateProvince }),
-    })
-      .then(res => res.json())
-      .then((json) => {
-        const cities = json?.data ?? json?.data?.cities ?? null
-        if (Array.isArray(cities) && cities.length > 0) {
-          setCitiesForState(cities)
-          setCity(cities[0] ?? '')
-        } else {
-          // fallback to country-level cities
-          const cent = (countriesData ?? FALLBACK_COUNTRIES).find(c => c.country === country)
-          setCitiesForState(cent?.cities ?? null)
-          setCity(cent?.cities?.[0] ?? '')
-        }
-      })
-      .catch(() => {
-        const cent = (countriesData ?? FALLBACK_COUNTRIES).find(c => c.country === country)
-        setCitiesForState(cent?.cities ?? null)
-        setCity(cent?.cities?.[0] ?? '')
-      })
-      .finally(() => setTimeout(() => setCitiesLoading(false), 0))
-  }, [stateProvince, country, showCreateModal, countriesData])
-
-  const DEPARTMENTS = JOB_DEPARTMENTS
-  const [employmentType, setEmploymentType] = useState<'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP' | string>('FULL_TIME')
-  const [salaryMin, setSalaryMin] = useState<string>('')
-  const [salaryMax, setSalaryMax] = useState<string>('')
-  const [currency, setCurrency] = useState('USD')
-  const [departmentInput, setDepartmentInput] = useState('')
-  // skillsInput removed; using managed skills array instead
-  const [skills, setSkills] = useState<string[]>([])
-  const [newSkill, setNewSkill] = useState('')
-  const [showSkillInput, setShowSkillInput] = useState(false)
-  const [statusInput, setStatusInput] = useState<'OPEN' | 'CLOSED' | 'DRAFT' | string>('OPEN')
-
-  // Ensure activeThumb is cleared if mouseup happens outside the input
-  useEffect(() => {
-    const onUp = () => setActiveThumb(null)
-    window.addEventListener('mouseup', onUp)
-    return () => window.removeEventListener('mouseup', onUp)
-  }, [])
-
-  const closeCreateModal = () => {
-    setShowCreateModal(false)
-    // reset form
-    setTitle('')
-    setDescription('')
-    setRequirements('')
-    setLocationInput('')
-    // reset country/city to first available (fallback if not loaded)
-    const first = (countriesData && countriesData.length > 0) ? countriesData[0] : (FALLBACK_COUNTRIES[0] ?? null)
-    if (first) { setCountry(first.country); setCity((first as { cities?: string[] }).cities?.[0] ?? '') }
-    setDepartmentInput('')
-    setEmploymentType('FULL_TIME')
-    setSalaryMin('')
-    setSalaryMax('')
-    setSalaryMinNum(30000)
-    setSalaryMaxNum(120000)
-    setSuggestions([])
-    setSuggestionIndex(-1)
-    setShowSkillSuggestions(false)
-    setCurrency('USD')
-    setSkills([])
-    setNewSkill('')
-    setStatusInput('OPEN')
-    setCreateError(null)
-  }
-
-  const addSkill = () => {
-    const s = newSkill.trim();
-    if (!s) return;
-    if (skills.includes(s)) {
-      setNewSkill('');
-      setShowSkillInput(false);
-      return;
-    }
-    // prepend so newest appears first
-    setSkills(prev => [s, ...prev]);
-    setNewSkill('');
-    setShowSkillInput(false);
-  }
-
-  const removeSkill = (s: string) => {
-    setSkills(prev => prev.filter(x => x !== s));
-  }
-
-  const handleCreateSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-  const skillsArray = skills.map(s => String(s).trim()).filter(Boolean)
-
-
-    const payload = {
-      title,
-      description,
-      department: departmentInput,
-      requirements,
-      location: locationInput,
-      employmentType,
-      salaryMin: Number(salaryMinNum) || 0,
-      salaryMax: Number(salaryMaxNum) || 0,
-      currency,
-      skills: skillsArray,
-      status: statusInput,
-    }
-
-
-    const res = await createJob(payload)
-    if (res) {
-      // refresh jobs — the authenticated jobs endpoint returns { jobs, pagination }
-      const refreshed = await fetchJobs({ page: 1, limit: 50 })
-      const payloadJobs = (refreshed && typeof refreshed === 'object' && Array.isArray((refreshed as { jobs?: unknown }).jobs))
-        ? (refreshed as { jobs: unknown[] }).jobs
-        : []
-      if (payloadJobs.length > 0) setJobs(payloadJobs as Job[])
-      closeCreateModal()
-    }
-  }
-
-
-  const candidateSkills = extractCandidateSkills(state.user?.profile);
-
-  const rankedJobs: RankedJob[] = (jobs ?? []).map((job) => ({
-    ...job,
-    matchScore: calculateMatchScore(job, candidateSkills),
-  }));
-
-  const filteredJobs = rankedJobs.filter((job) => {
-    const matchesSearch = (job.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (job.description || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesLocation = !locationTerm.trim() ||
-      (job.location ?? '').toLowerCase().includes(locationTerm.trim().toLowerCase());
-
-    return matchesSearch && matchesLocation;
-  });
-
-  // If there's no logged-in user, load public jobs. Otherwise use authenticated fetchJobs.
-  // Re-runs whenever the search/location terms change so the homepage hero search
-  // (q/where) and any in-page edits actually reach the server.
-  const jobsIn = (res: unknown) => (res && typeof res === 'object' && Array.isArray((res as { jobs?: unknown }).jobs))
-    ? (res as { jobs: unknown[] }).jobs as Job[]
-    : []
-  const totalIn = (res: unknown) => (res as { pagination?: { total?: number } } | null)?.pagination?.total ?? null
+  const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
+  const isWide = useWide();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const drawerHeading = useRef<HTMLHeadingElement>(null);
 
   // Only open jobs belong here: the signed-in endpoint also returns drafts and closed jobs
   const jobQuery = useMemo(() => ({
@@ -511,261 +94,288 @@ function BrowseJobs() {
     location: locationTerm.trim() || undefined,
     department: filterDepartment || undefined,
     employmentType: filterType || undefined,
-  }), [searchTerm, locationTerm, filterDepartment, filterType])
+    payMin: filterPay ? Number(filterPay) : undefined,
+    radius: filterRadius && locationTerm.trim() ? Number(filterRadius) : undefined,
+    experienceLevel: filterExperience || undefined,
+    postedWithin: filterDate ? Number(filterDate) : undefined,
+    sort: sort === 'date' ? ('date' as const) : undefined,
+  }), [searchTerm, locationTerm, filterDepartment, filterType, filterPay, filterRadius, filterExperience, filterDate, sort]);
+
+  // q / where / sector / details come from the home page and from shared job links
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q') ?? '';
+    const where = params.get('where') ?? '';
+    const sector = params.get('sector') ?? '';
+    setWhatInput(q); setSearchTerm(q);
+    setWhereInput(where); setLocationTerm(where);
+    if (JOB_DEPARTMENTS.some((d) => d.value === sector)) setFilterDepartment(sector);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      setLoadingJobs(true);
+      setJobPage(1);
+      const params = { ...jobQuery, page: 1 };
+      let res = await (state.user ? fetchJobs(params) : fetchPublicJobs(params));
+      // A signed-in call that returns nothing falls back to the public list
+      if (state.user && jobsIn(res).length === 0) res = await fetchPublicJobs(params);
+      if (!mounted) return;
+      setJobs(jobsIn(res));
+      setSelectedJob(null); // a new search starts on its first job
+      setJobTotal(totalIn(res) ?? 0);
+      setLoadingJobs(false);
+    };
+    load();
+    return () => { mounted = false; };
+  }, [state.user, jobQuery, fetchJobs, fetchPublicJobs]);
 
   const loadMoreJobs = async () => {
-    setLoadingMore(true)
-    const next = jobPage + 1
-    const params = { ...jobQuery, page: next }
-    const res = await (state.user ? fetchJobs(params) : fetchPublicJobs(params))
-    const more = jobsIn(res)
+    setLoadingMore(true);
+    const next = jobPage + 1;
+    const res = await (state.user ? fetchJobs({ ...jobQuery, page: next }) : fetchPublicJobs({ ...jobQuery, page: next }));
     setJobs((current) => {
-      const seen = new Set((current ?? []).map((j) => String(j._id ?? j.id)))
-      return [...(current ?? []), ...more.filter((j) => !seen.has(String(j._id ?? j.id)))]
-    })
-    setJobPage(next)
-    setLoadingMore(false)
-  }
+      const seen = new Set((current ?? []).map(jobId));
+      return [...(current ?? []), ...jobsIn(res).filter((j) => !seen.has(jobId(j)))];
+    });
+    setJobPage(next);
+    setLoadingMore(false);
+  };
 
   // Jobs this candidate already applied to; refreshed when the application form closes
-  const isTalent = state.user?.accountType === 'TALENT'
+  const isTalent = state.user?.accountType === 'TALENT';
   useEffect(() => {
-    if (!isTalent || applyingToJob) return
-    let mounted = true
+    if (!isTalent || applyingToJob) return;
+    let mounted = true;
     authFetch('/api/v1/applications/my-applications?limit=50')
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { applications?: { jobId?: string | { _id?: string }; job?: { id?: string; _id?: string } | null }[] } | null) => {
-        if (!mounted || !data) return
+        if (!mounted || !data) return;
         setAppliedIds(new Set((data.applications ?? []).map((a) => String(
           (typeof a.jobId === 'string' ? a.jobId : a.jobId?._id) ?? a.job?.id ?? a.job?._id
-        ))))
+        ))));
       })
-      .catch(() => {})
-    return () => { mounted = false }
-  }, [isTalent, applyingToJob])
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [isTalent, applyingToJob]);
 
+  // ?details=<id> opens that job, fetching it directly when it is not in the loaded list
   useEffect(() => {
-    let mounted = true
-    const load = async () => {
-      setLoadingJobs(true)
-      const commonParams = { ...jobQuery, page: 1 }
-      setJobPage(1)
-      let res
-      if (!state.user) {
-        res = await fetchPublicJobs(commonParams)
-      } else {
-        res = await fetchJobs(commonParams)
-      }
-      if (!mounted) return
+    const details = new URLSearchParams(window.location.search).get('details');
+    if (!details || jobs === null) return;
+    const found = jobs.find((j) => jobId(j) === details);
+    if (found) { setTimeout(() => setSelectedJob(found), 0); return; }
+    let cancelled = false;
+    fetchJobById(details).then((job) => { if (!cancelled && job) setSelectedJob(job as Job); });
+    return () => { cancelled = true; };
+  }, [jobs, fetchJobById]);
 
-      // Both the authenticated and public jobs endpoints return { jobs, pagination }.
-      const payload = (res && typeof res === 'object' && Array.isArray((res as { jobs?: unknown }).jobs))
-        ? (res as { jobs: unknown[] }).jobs
-        : []
+  // Wide screens always show a job on the right: the one picked, or the first of the list
+  const shownJob = selectedJob ?? (isWide ? jobs?.[0] ?? null : null);
 
-      if (payload.length > 0) {
-        setJobs(payload as Job[])
-        setJobTotal(totalIn(res))
-        setLoadingJobs(false)
-        return
-      }
-
-      if (state.user) {
-        // Authenticated call returned nothing — fall back to public jobs.
-        const pub = await fetchPublicJobs(commonParams)
-        const pubPayload = (pub && typeof pub === 'object' && Array.isArray((pub as { jobs?: unknown }).jobs))
-          ? (pub as { jobs: unknown[] }).jobs
-          : []
-        if (!mounted) return
-        setJobs(pubPayload as Job[])
-        setJobTotal(totalIn(pub))
-      } else {
-        setJobs([])
-        setJobTotal(0)
-      }
-      setLoadingJobs(false)
+  // Phones: the details open full screen in a native modal <dialog> (focus moves into it,
+  // Escape closes it and focus goes back to the job that opened it)
+  const sheetOpen = !isWide && !!selectedJob;
+  useEffect(() => {
+    const d = drawer.current;
+    if (!d) return;
+    if (sheetOpen && !d.open) {
+      d.showModal();
+      drawerHeading.current?.focus();
     }
-    load()
-    return () => { mounted = false }
-  }, [state.user, jobQuery, fetchJobs, fetchPublicJobs])
+    if (!sheetOpen && d.open) d.close();
+  }, [sheetOpen]);
 
-  // If q/where query params are present (from the homepage hero search), prefill
-  // the keyword and location search so they reach the server-side filter above.
+  // Fetch the full job before opening the form so its application questions are present.
+  // On phones the details close first: the form opens above the page.
+  async function handleApply() {
+    if (!shownJob) return;
+    const job = shownJob;
+    if (!isWide) setSelectedJob(null);
+    const full = await fetchJobById(jobId(job));
+    setApplyingToJob((full as Job) ?? job);
+  }
+
+  // Live search: 300 ms after the user stops typing (Search / Enter search at once)
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const q = params.get('q')
-    const where = params.get('where')
-    if (q) setSearchTerm(q)
-    if (where) setLocationTerm(where)
-  }, [])
+    const t = setTimeout(() => { setSearchTerm(whatInput); setLocationTerm(whereInput); }, 300);
+    return () => clearTimeout(t);
+  }, [whatInput, whereInput]);
 
-  // If a details query param is present, open that job once the list has loaded.
-  // Falls back to fetching it directly by id if it isn't in the loaded batch
-  // (e.g. it's outside the first page, or excluded by the current filters).
-  useEffect(() => {
-    // Read details param from the URL directly to avoid CSR bailout from next/navigation
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const details = params.get('details')
-    if (!details) return
-    if (jobs === null) return // list fetch hasn't resolved yet
-
-    const found = jobs.find(j => String(j._id ?? j.id ?? j.title) === details)
-    if (found) {
-      // Defer to avoid synchronous setState inside effect (keeps parity with other effects)
-      setTimeout(() => setSelectedJob(found), 0)
-      return
+  // "Your location": browser position -> nearest city, then search there
+  async function searchNearMe() {
+    setLocating(true);
+    setLocateError('');
+    try {
+      const label = await locateUser();
+      setWhereInput(label);
+      setLocationTerm(label);
+    } catch (err) {
+      setLocateError(err instanceof Error ? err.message : 'We could not find your location.');
+    } finally {
+      setLocating(false);
     }
+  }
 
-    let cancelled = false
-    fetchJobById(details).then((job) => {
-      if (cancelled || !job) return
-      setSelectedJob(job as Job)
-    })
-    return () => { cancelled = true }
-  }, [jobs, fetchJobById])
+  // Distance works without a city: it then uses the user's location
+  function chooseDistance(value: string) {
+    setFilterRadius(value);
+    if (value && !locationTerm.trim()) void searchNearMe();
+  }
 
-  const displayedJobs = filteredJobs
+  function search(e: React.FormEvent) {
+    e.preventDefault();
+    setSearchTerm(whatInput);
+    setLocationTerm(whereInput);
+  }
 
-  // Salary slider positions (percent) for custom thumbs
-  const salaryRangeWidth = SALARY_MAX - SALARY_MIN || 1
-  const salaryMinPct = Math.round(((salaryMinNum - SALARY_MIN) / salaryRangeWidth) * 100)
-  const salaryMaxPct = Math.round(((salaryMaxNum - SALARY_MIN) / salaryRangeWidth) * 100)
+  function clearFilters() {
+    setFilterDepartment(''); setFilterType(''); setFilterPay(''); setFilterRadius(''); setFilterExperience(''); setFilterDate('');
+  }
+  function clearAll() {
+    setWhatInput(''); setWhereInput(''); setSearchTerm(''); setLocationTerm('');
+    clearFilters();
+  }
+
+  const activeFilters = [filterDepartment, filterType, filterPay, filterRadius, filterExperience, filterDate].filter(Boolean).length;
+  const hasSearch = !!(searchTerm || locationTerm || activeFilters);
+  const total = jobTotal ?? jobs?.length ?? 0;
+  // "AI jobs in Miami, FL", "Jobs in Miami, FL", "AI jobs" or "All jobs"
+  const what = searchTerm.trim();
+  const where = locationTerm.trim();
+  const resultsTitle = what && where ? `${what} jobs in ${where}` : what ? `${what} jobs` : where ? `Jobs in ${where}` : 'All jobs';
+
+  // Up and down arrows move through the jobs and show each one (wide screens: on the right)
+  function onListKey(e: React.KeyboardEvent<HTMLUListElement>) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.bjx-title button'));
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    e.preventDefault();
+    const next = buttons[Math.min(buttons.length - 1, Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1)))];
+    next.focus();
+    next.scrollIntoView({ block: 'nearest' });
+    if (isWide) next.click();
+  }
 
   return (
-    <div className="flex-1 overflow-hidden" style={{ background: 'var(--tp-bg)', minHeight: '90vh' }}>
-      <div className="tp-container" style={{ paddingTop: '2rem', paddingBottom: '2rem' }}>
+    <div className="flex-1" style={{ minHeight: '90vh' }}>
+      <section className="bjx-hero">
+        <div className="tp-container bjx-hero-inner">
+          <h1>Find your next role at TriMerge</h1>
+          <form className="bj-search" role="search" onSubmit={search}>
+            <label className="bj-search-field">
+              <Search size={20} aria-hidden="true" />
+              <span className="sr-only">What</span>
+              <input type="text" placeholder="Job title or keywords" value={whatInput} onChange={(e) => setWhatInput(e.target.value)} />
+            </label>
+            <div className="bj-search-field">
+              <MapPin size={20} aria-hidden="true" />
+              <LocationAutocomplete label="Where" placeholder="City, state, or remote" value={whereInput} onChange={setWhereInput} onUseMyLocation={() => { void searchNearMe(); }} locating={locating} />
+            </div>
+            <button type="submit" className="tp-btn-primary bj-search-btn">Search</button>
+          </form>
+          <p role="status" className="bjx-locate">{locating ? 'Finding your location…' : locateError}</p>
+        </div>
+      </section>
 
-        {/* Page header (docs/brand-redesign.md) */}
-        <div className="bj-header">
-          <div>
-            <p className="bj-kicker">Open roles at TriMerge</p>
-            <h1>Browse jobs</h1>
-          </div>
-          <div className="bj-count">
-            <strong>{jobTotal ?? filteredJobs.length}</strong>{' '}{(jobTotal ?? filteredJobs.length) === 1 ? 'open role' : 'open roles'}
-          </div>
+      <div className="tp-container bjx-body">
+        <div className="bjx-toolbar">
+          <FilterDropdown label="Pay" anyLabel="Any pay" value={filterPay} onChange={setFilterPay} options={PAY_OPTIONS} />
+          <FilterDropdown label="Distance" anyLabel="Any distance" value={filterRadius} onChange={chooseDistance} options={DISTANCE_OPTIONS} />
+          <FilterDropdown label="Job type" anyLabel="All job types" value={filterType} onChange={setFilterType} options={JOB_TYPE_FILTERS} />
+          <FilterDropdown label="Experience level" anyLabel="Any experience" value={filterExperience} onChange={setFilterExperience} options={EXPERIENCE_FILTERS} />
+          <FilterDropdown label="Date posted" anyLabel="Any time" value={filterDate} onChange={setFilterDate} options={DATE_FILTERS} />
+          <FilterDropdown label="Sector" anyLabel="All sectors" value={filterDepartment} onChange={setFilterDepartment} options={JOB_DEPARTMENTS.map((d) => ({ value: d.value, label: d.label }))} />
+          {activeFilters > 0 && <button type="button" className="bjx-link" onClick={clearFilters}>Clear filters</button>}
         </div>
 
-        {/* Layout (docs/brand-redesign.md): filters in a left column, job cards on the right,
-            details in a panel that slides in over the page */}
-        <div className="bj-layout">
-          <aside className="bj-filters" aria-label="Filter jobs">
-            <p className="bj-filters-title">Find your role</p>
-            <label className="bj-field">
-              <span>Keyword</span>
-              <span className="bj-input">
-                <svg style={{ width: 18, height: 18, color: '#5b6475', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-                <input
-                  type="text"
-                  placeholder="Role, skill or keyword"
-                  aria-label="Search jobs by role, skill or keyword"
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                />
-              </span>
-            </label>
-            <label className="bj-field">
-              <span>Location</span>
-              <span className="bj-input">
-                <svg style={{ width: 18, height: 18, color: '#5b6475', flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
-                <input
-                  type="text"
-                  placeholder="City, state or Remote"
-                  aria-label="Filter jobs by location"
-                  value={locationTerm}
-                  onChange={e => setLocationTerm(e.target.value)}
-                />
-              </span>
-            </label>
-            <label className="bj-field">
-              <span>Sector</span>
-              <select aria-label="Filter jobs by sector" value={filterDepartment} onChange={e => setFilterDepartment(e.target.value)}>
-                <option value="">All sectors</option>
-                {DEPARTMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
-            </label>
-            <label className="bj-field">
-              <span>Employment type</span>
-              <select aria-label="Filter jobs by employment type" value={filterType} onChange={e => setFilterType(e.target.value)}>
-                <option value="">All employment types</option>
-                <option value="FULL_TIME">Full time</option>
-                <option value="PART_TIME">Part time</option>
-                <option value="CONTRACT">Contract</option>
-                <option value="TEMPORARY">Temporary</option>
-                <option value="INTERNSHIP">Internship</option>
-              </select>
-            </label>
-            {(searchTerm || locationTerm || filterDepartment || filterType) && (
-              <button type="button" className="bj-clear" onClick={() => { setSearchTerm(''); setLocationTerm(''); setFilterDepartment(''); setFilterType('') }}>
-                Clear filters
-              </button>
-            )}
-            <p className="bj-filters-note">Every role is posted by the TriMerge HR team, and a TriMerge recruiter reviews every application.</p>
-          </aside>
+        {/* No job to show: one centered column instead of the list + details split */}
+        <div className={`bjx-split${!loadingJobs && (jobs ?? []).length === 0 ? ' is-empty' : ''}`}>
+          <section className="bjx-results" aria-labelledby="bjx-results-title">
+            <div className="bjx-results-head">
+              <div className="bjx-heading">
+                <h2 id="bjx-results-title" className="bjx-results-title">{resultsTitle}</h2>
+                {!loadingJobs && <p className="bjx-count" role="status">{total} {total === 1 ? 'job' : 'jobs'}</p>}
+              </div>
+              <label className="bjx-sort">
+                <span>Sort by</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as 'relevance' | 'date')}>
+                  <option value="relevance">Most relevant</option>
+                  <option value="date">Newest</option>
+                </select>
+              </label>
+            </div>
 
-          <section className="bj-list" aria-label="Job results">
-          {/* Section heading for screen readers keeps heading levels sequential (h1 > h2 > h3 job titles) */}
-          <h2 className="sr-only">Job listings</h2>
-          <div className="bj-grid" role="region" aria-label="Job listings">
-            {/* top-match card removed — anonymous users now see public jobs, and personalized top-match is hidden */}
             {loadingJobs ? (
-              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#5b6475', display: 'grid', gap: 12 }}>
-                <span>Loading jobs…</span>
+              <div role="status" className="bjx-empty">
+                <span>Loading…</span>
                 <SlowRequestNotice active={loadingJobs} />
               </div>
-            ) : filteredJobs.length === 0 ? (
-              <div role="status" style={{ padding: 32, textAlign: 'center', color: '#5b6475' }}>No jobs match your search. Try other keywords or clear the filters.</div>
+            ) : (jobs ?? []).length === 0 ? (
+              <div role="status" className="bjx-empty bjx-none">
+                <p style={{ margin: 0 }}>No jobs found.</p>
+                {hasSearch && <button type="button" className="tp-btn-secondary" onClick={clearAll}>Clear search and filters</button>}
+              </div>
             ) : (
-              displayedJobs.map((job, index) => (
-                // Map the API job object to the JobCard props. JobCard expects a few fields; ensure defaults.
-                (() => {
-                  const jobKey = String(job._id ?? job.id ?? `${job.title ?? 'job'}-${index}`)
-
+              <ul className="bjx-list" onKeyDown={onListKey}>
+                {(jobs ?? []).map((job) => {
+                  const pay = jobPay(job);
+                  const type = job.employmentType ? labelOf(JOB_TYPE_OPTIONS, job.employmentType) : '';
+                  const applied = appliedIds.has(jobId(job));
+                  const selected = !!shownJob && jobId(shownJob) === jobId(job);
+                  const tags = [type, pay].filter(Boolean);
                   return (
-                <JobCard
-                  key={jobKey}
-                  id={job._id ?? job.id ?? jobKey}
-                  title={job.title}
-                  department={job.department ?? 'General'}
-                  location={job.location ?? 'Remote'}
-                  isNew={job.status === 'OPEN'}
-                  description={job.description}
-                  onClick={() => setSelectedJob(job as Job)}
-                  fullWidth
-                  matchScore={index === 0 && candidateSkills.length > 0 ? (job.matchScore ?? 0) : undefined}
-                  isTopMatch={index === 0 && candidateSkills.length > 0}
-                />
-                  )
-                })()
-              ))
+                    <li key={jobId(job)} className={`bjx-row${selected ? ' is-selected' : ''}`}>
+                      <div className="bjx-row-top">
+                        <h3 className="bjx-title">
+                          <button type="button" onClick={() => setSelectedJob(job)} aria-current={selected ? 'true' : undefined}>{job.title}</button>
+                        </h3>
+                        {applied && <span className="bjx-applied">Applied</span>}
+                      </div>
+                      {job.location && <p className="bjx-meta">{job.location}</p>}
+                      {(tags.length > 0 || job.createdAt) && (
+                        <div className="bjx-foot">
+                          {tags.length > 0 && (
+                            <ul className="bjx-tags" aria-label="Job type and pay">
+                              {tags.map((t) => <li key={t} className="bjx-tag">{t}</li>)}
+                            </ul>
+                          )}
+                          {job.createdAt && <span className="bjx-posted">{postedAgo(job.createdAt)}</span>}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
             {!loadingJobs && (jobs?.length ?? 0) < (jobTotal ?? 0) && (
-              <button type="button" onClick={() => { void loadMoreJobs(); }} disabled={loadingMore} className="tp-btn-secondary bj-more">
+              <button type="button" onClick={() => { void loadMoreJobs(); }} disabled={loadingMore} className="tp-btn-secondary bjx-more">
                 {loadingMore ? 'Loading…' : 'Load more jobs'}
               </button>
             )}
-          </div>
-
-          
           </section>
+
+          {isWide && shownJob && !loadingJobs && (
+            <aside key={jobId(shownJob)} className="bjx-pane" aria-label="Job details">
+              <JobDetails job={shownJob} applied={appliedIds.has(jobId(shownJob))} onApply={() => { void handleApply(); }} />
+            </aside>
+          )}
         </div>
       </div>
 
-      {/* Job details: slide-over panel on the right (full screen on phones); Escape, the close button or a click outside closes it */}
-      {selectedJob && (
-        <div className="bj-detail-backdrop" onClick={() => setSelectedJob(null)}>
-          <div className="hide-scrollbar bj-detail" role="dialog" aria-modal="true" aria-label="Job details" onClick={(e) => e.stopPropagation()}>
-            <JobDetailDrawer
-              job={selectedJob as DrawerJob}
-              onClose={() => setSelectedJob(null)}
-              onApply={() => { void handleApply(); }}
-              applied={appliedIds.has(String(selectedJob._id ?? selectedJob.id))}
-            />
+      {/* Phones: the job's details full screen */}
+      <dialog ref={drawer} className="bjx-drawer" aria-label="Job details" onClose={() => setSelectedJob(null)}>
+        {sheetOpen && selectedJob && (
+          <div className="bjx-drawer-box">
+            <button type="button" className="bjx-drawer-close" onClick={() => setSelectedJob(null)} aria-label="Close job details">
+              <X size={22} aria-hidden="true" />
+            </button>
+            <JobDetails ref={drawerHeading} job={selectedJob} applied={appliedIds.has(jobId(selectedJob))} onApply={() => { void handleApply(); }} />
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
 
       {applyingToJob && (
         <ApplicationWizard
@@ -773,273 +383,6 @@ function BrowseJobs() {
           onClose={() => setApplyingToJob(null)}
         />
       )}
-
-      {showCreateModal && (
-        <div style={{ position: 'fixed', top: '60px', inset: 0, background: 'rgba(2,6,23,0.48)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '2rem', zIndex: 2000 }}>
-          <div className="tp-card-soft" role="dialog" aria-modal="true" style={{ width: 820, background: 'linear-gradient(180deg, #ffffff, #fbfdff)', borderRadius: 20, padding: 28, maxHeight: '86vh', overflowY: 'auto', boxShadow: '0 40px 100px rgba(2,6,23,0.26)', border: '1px solid rgba(15,23,42,0.04)' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: '1.25rem' }}>
-              <div>
-                <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.5rem', letterSpacing: '-0.04em', fontWeight: 800 }}>Create job posting</h2>
-                <p style={{ margin: 0, color: '#5b6475', fontSize: '0.9rem' }}>Fill in the job details below to publish a new listing.</p>
-              </div>
-              <button onClick={closeCreateModal} aria-label="Close create job" style={{ border: 'none', background: 'transparent', padding: '0.25rem', borderRadius: 8, cursor: 'pointer', color: '#5b6475', fontSize: '1.1rem' }}>✕</button>
-            </div>
-            <form onSubmit={handleCreateSubmit}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                {/* shared styles for unfocused inputs */}
-                {/** We'll inline focus handlers to switch background color */}
-                <div style={{ gridColumn: '1 / span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>
-                    Job Title
-                  </label>
-                  <input required placeholder=' Job Title' value={title} onChange={e => setTitle(e.target.value)}
-                    onFocus={e => (e.currentTarget.style.background = '#fff')}
-                    onBlur={e => (e.currentTarget.style.background = '#f7f7fa')}
-                    style={{ background: '#f7f7fa', border: '1px solid #E2E8F0', padding: 8, width: '100%', borderRadius: 6 }}
-                  />
-                </div>
-                <div style={{ gridColumn: '1 / span 2', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>Country</label>
-                    <select
-                      value={country}
-                      onChange={e => { const sel = e.target.value; setCountry(sel); setStateProvince(''); setCitiesForState(null); setCity('') }}
-                      aria-label="Select country"
-                      style={{ width: '100%', border: '1px solid #E2E8F0', padding: 10, borderRadius: 8, background: '#fff', cursor: 'pointer', appearance: 'none' }}
-                    >
-                      {(countriesData ?? FALLBACK_COUNTRIES).map(c => (
-                        <option key={c.country} value={c.country}>{c.country}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>State / Province</label>
-                    {statesForCountry ? (
-                      <select
-                        value={stateProvince}
-                        onChange={e => setStateProvince(e.target.value)}
-                        aria-label="Select state or province"
-                        style={{ width: '100%', border: '1px solid #E2E8F0', padding: 10, borderRadius: 8, background: '#fff', cursor: 'pointer', appearance: 'none' }}
-                      >
-                        {statesForCountry.map(s => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="City (or Remote)" aria-label="City" style={{ width: '100%', border: '1px solid #E2E8F0', padding: 10, borderRadius: 8, background: '#fff' }} />
-                    )}
-                  </div>
-
-                  {/* If states are present, render a city selector based on the selected state */}
-                  {statesForCountry && (
-                    <div style={{ gridColumn: '1 / span 2' }}>
-                      <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>City / Location</label>
-                      <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="City (or Remote)" aria-label="City" style={{ width: '100%', border: '1px solid #E2E8F0', padding: 10, borderRadius: 8, background: '#fff' }} />
-                    </div>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>
-                      Department
-                    </label>
-                    <select value={departmentInput} onChange={e => setDepartmentInput(e.target.value)} aria-label="Select department"
-                      onFocus={e => (e.currentTarget.style.boxShadow = '0 6px 18px rgba(59,130,246,0.08)')}
-                      onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
-                      style={{ background: '#f7f7fa', border: '1px solid #E2E8F0', padding: 10, width: '100%', borderRadius: 8, cursor: 'pointer' }}
-                    >
-                      <option value="">Select department...</option>
-                      {DEPARTMENTS.map(d => (
-                        <option key={d.value} value={d.value}>{d.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ flex: '0 0 38%', position: 'relative' }}>
-                    <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>Employment type</label>
-                    <div style={{ position: 'relative' }}>
-                      <select
-                        value={employmentType}
-                        onChange={e => setEmploymentType(e.target.value)}
-                        aria-label="Employment Type"
-                        onFocus={e => (e.currentTarget.style.boxShadow = '0 6px 18px rgba(59,130,246,0.12)')}
-                        onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
-                        style={{
-                          width: '100%',
-                          border: '1px solid #E6EEF8',
-                          padding: '10px 40px 10px 12px',
-                          borderRadius: 10,
-                          background: '#ffffff',
-                          appearance: 'none',
-                          WebkitAppearance: 'none',
-                          MozAppearance: 'none',
-                          outline: 'none',
-                          cursor: 'pointer',
-                          fontSize: 15,
-                          boxShadow: '0 2px 6px rgba(2,6,23,0.04)'
-                        }}
-                      >
-                        <option value='FULL_TIME'>Full time</option>
-                        <option value='PART_TIME'>Part time</option>
-                        <option value='CONTRACT'>Contract</option>
-                        <option value='INTERNSHIP'>Internship</option>
-                      </select>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ gridColumn: '1 / span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>
-                    Salary Range
-                  </label>
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <input type="number" aria-label="Salary minimum" value={salaryMinNum} onChange={e => { const v = Number(e.target.value||0); setSalaryMinNum(Math.min(v, salaryMaxNum)); setSalaryMin(String(Math.min(v, salaryMaxNum))) }}
-                        style={{ background: '#f7f7fa', border: '1px solid #E2E8F0', padding: 8, width: '30%', borderRadius: 6 }} />
-                      <div style={{ flex: 1 }}>
-                        <div ref={trackRef} onPointerDown={onPointerDownTrack} style={{ position: 'relative', height: 48, touchAction: 'none' }}>
-                          <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', height: 8, borderRadius: 8, background: '#F1F5F9' }} />
-                          <div style={{ position: 'absolute', left: `${salaryMinPct}%`, right: `${100 - salaryMaxPct}%`, top: '50%', transform: 'translateY(-50%)', height: 8, borderRadius: 8, background: 'linear-gradient(90deg,#60A5FA,#1b3f8b)' }} />
-                          {/* Custom thumbs with larger hitboxes */}
-                          <button
-                            type="button"
-                            aria-label="Drag minimum salary"
-                            onPointerDown={(e) => {
-                              if ((e as { button?: number }).button !== 0) return
-                              startThumbDrag('min', e)
-                            }}
-                            style={{
-                              position: 'absolute',
-                              left: `calc(${salaryMinPct}% - 26px)`,
-                              top: '50%',
-                              transform: 'translateY(-50%)',
-                              width: 52,
-                              height: 52,
-                              border: 'none',
-                              background: 'transparent',
-                              padding: 0,
-                              margin: 0,
-                              cursor: 'grab',
-                              touchAction: 'none',
-                              zIndex: activeThumb === 'min' ? 4 : 2,
-                            }}
-                          >
-                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #1b3f8b', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Drag maximum salary"
-                            onPointerDown={(e) => {
-                              if ((e as { button?: number }).button !== 0) return
-                              startThumbDrag('max', e)
-                            }}
-                            style={{
-                              position: 'absolute',
-                              left: `calc(${salaryMaxPct}% - 26px)`,
-                              top: '50%',
-                              transform: 'translateY(-50%)',
-                              width: 52,
-                              height: 52,
-                              border: 'none',
-                              background: 'transparent',
-                              padding: 0,
-                              margin: 0,
-                              cursor: 'grab',
-                              touchAction: 'none',
-                              zIndex: activeThumb === 'max' ? 4 : 2,
-                            }}
-                          >
-                            <span aria-hidden style={{ position: 'absolute', left: 16, top: 16, width: 20, height: 20, borderRadius: '999px', background: 'white', border: '3px solid #1b3f8b', boxShadow: '0 6px 18px rgba(37,99,235,0.18)', pointerEvents: 'none' }} />
-                          </button>
-                        </div>
-                      </div>
-                      <input type="number" aria-label="Salary maximum" value={salaryMaxNum} onChange={e => { const v = Number(e.target.value||0); setSalaryMaxNum(Math.max(v, salaryMinNum)); setSalaryMax(String(Math.max(v, salaryMinNum))) }}
-                        style={{ background: '#f7f7fa', border: '1px solid #E2E8F0', padding: 8, width: '30%', borderRadius: 6 }} />
-                    </div>
-                    <div style={{ color: 'var(--tp-muted)', fontSize: 13 }}>You can drag the handles or type exact values.</div>
-                  </div>
-                </div>
-                <div style={{ gridColumn: '1 / span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>
-                    Job Description
-                  </label>
-                  <input required placeholder='Job Description' value={description} onChange={e => setDescription(e.target.value)}
-                    onFocus={e => (e.currentTarget.style.background = '#fff')}
-                    onBlur={e => (e.currentTarget.style.background = '#f7f7fa')}
-                    style={{ background: '#f7f7fa', border: '1px solid #E2E8F0', padding: 8, width: '100%', borderRadius: 6 }}
-                  />
-                </div>
-                <div style={{ gridColumn: '1 / span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', color: '#4A5568', marginBottom: '0.25rem' }}>Skills</label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {skills.map((s) => (
-                        <div key={s} style={{ background: '#F1F5F9', padding: '6px 10px', borderRadius: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <span style={{ fontSize: 13 }}>{s}</span>
-                          <button type='button' onClick={() => removeSkill(s)} style={{ background: 'transparent', border: 'none', color: '#1343bd', cursor: 'pointer' }}>×</button>
-                        </div>
-                      ))}
-
-                      {/* plus button to show inline input */}
-                      {!showSkillInput && (
-                        <button type='button' onClick={() => setShowSkillInput(true)} style={{ background: '#fff', border: '1px dashed #CBD5E1', padding: '6px 10px', borderRadius: 8, cursor: 'pointer' }}>+</button>
-                      )}
-
-                      {showSkillInput && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 260 }}>
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <input autoFocus placeholder='New skill' value={newSkill} onChange={e => {
-                                const v = e.target.value; setNewSkill(v);
-                                const filtered = SKILL_SUGGESTIONS.filter(s => s.toLowerCase().includes(v.toLowerCase()) && !skills.includes(s)).slice(0,8);
-                                setSuggestions(filtered); setSuggestionIndex(-1); setShowSkillSuggestions(filtered.length > 0);
-                              }}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter') { e.preventDefault(); if (showSkillSuggestions && suggestionIndex >= 0) { setNewSkill(suggestions[suggestionIndex]); addSkill(); } else { addSkill(); } }
-                                if (e.key === 'ArrowDown') { e.preventDefault(); setSuggestionIndex(i => Math.min((i+1), suggestions.length-1)); }
-                                if (e.key === 'ArrowUp') { e.preventDefault(); setSuggestionIndex(i => Math.max((i-1), 0)); }
-                                if (e.key === 'Escape') { setShowSkillSuggestions(false); }
-                              }}
-                              style={{ padding: '6px 8px', borderRadius: 6, background: '#fff', border: '1px solid #E2E8F0', flex: 1 }}
-                            />
-                            <button type='button' onClick={addSkill} style={{ padding: '6px 10px', borderRadius: 6, background: '#102b63', color: 'white' }}>Add</button>
-                            <button type='button' onClick={() => { setShowSkillInput(false); setNewSkill(''); setShowSkillSuggestions(false); }} style={{ padding: '6px 8px', borderRadius: 6, background: 'transparent', border: '1px solid #e5e7eb' }}>Cancel</button>
-                          </div>
-                          {showSkillSuggestions && suggestions.length > 0 && (
-                            <div style={{ border: '1px solid #E2E8F0', borderRadius: 8, background: 'white', boxShadow: '0 6px 18px rgba(2,6,23,0.08)', maxHeight: 180, overflowY: 'auto' }}>
-                              {suggestions.map((s, idx) => (
-                                <div key={s} onMouseDown={e => { e.preventDefault(); setNewSkill(s); addSkill(); }}
-                                  style={{ padding: '8px 10px', cursor: 'pointer', background: idx === suggestionIndex ? '#EEF2FF' : 'transparent' }}>
-                                  {s}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-
-              <div style={{ marginTop: 12 }}>
-                <textarea placeholder='Requirements' value={requirements} onChange={e => setRequirements(e.target.value)} style={{ width: '100%', minHeight: 110, border: '1px solid #E2E8F0', padding: 12, borderRadius: 14, background: '#f8fafc' }} />
-              </div>
-
-              {createError && <div style={{ color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', padding: '0.85rem 1rem', borderRadius: 14, fontWeight: 700 }}>{createError}</div>}
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-                <button type='button' onClick={closeCreateModal} className="tp-btn-secondary">Cancel</button>
-                <button type='submit' className="tp-btn-primary">{creating ? 'Creating...' : 'Create Job'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }

@@ -13,6 +13,10 @@ export type ProfileSuggestions = {
   yearsOfExperience?: string;
   skills: string[];
   professionalSummary?: string;
+  // US address in the resume header ("Austin, TX 78701")
+  city?: string;
+  state?: string;
+  postalCode?: string;
 };
 
 // Skills commonly requested in government and commercial contracting. Extend as needed.
@@ -100,6 +104,27 @@ function findJobTitle(lines: string[]): string | undefined {
   return undefined;
 }
 
+const US_STATE_CODES = new Set([
+  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME',
+  'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI',
+  'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'PR',
+]);
+
+function findUsLocation(lines: string[]): { city?: string; state?: string; postalCode?: string } {
+  // The contact line is near the top: "Jane Doe | Austin, TX 78701 | jane@mail.com"
+  for (const line of lines.slice(0, 12)) {
+    for (const part of line.split(/[|•·]/)) {
+      // Not anchored at the start, so "12 Main St, Austin, TX 78701" gives Austin
+      const match = part.trim().match(/([A-Z][A-Za-z.' -]{1,40}),\s*([A-Z]{2})(?:\s+(\d{5})(?:-\d{4})?)?\s*$/);
+      if (match && US_STATE_CODES.has(match[2]!)) {
+        const city = match[1]!.trim();
+        if (city.length >= 2) return { city, state: match[2], postalCode: match[3] };
+      }
+    }
+  }
+  return {};
+}
+
 function findSummary(text: string): string | undefined {
   const match = text.match(/(?:professional\s+summary|summary|profile|objective)\s*:?\s*\n?([\s\S]{40,900}?)(?:\n\s*\n|\n[A-Z][A-Z &]{3,}\n)/i);
   const summary = match?.[1].replace(/\s+/g, ' ').trim();
@@ -116,5 +141,6 @@ export function extractProfileSuggestions(text: string): ProfileSuggestions {
     yearsOfExperience: findYearsOfExperience(text),
     skills: findSkills(text),
     professionalSummary: findSummary(text),
+    ...findUsLocation(lines),
   };
 }

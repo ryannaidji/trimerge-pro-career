@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: Props) {
   const role = (params.role || 'Candidate').toLowerCase()
 
   // Only candidates verify their email after sign-up (recruiters are invited)
-  const nextPath = role === 'recruiter' ? '/employer' : '/personal-information/step-one'
+  const nextPath = role === 'recruiter' ? '/employer' : '/personal-information'
 
   return (
     <AuthShell

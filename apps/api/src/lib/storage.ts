@@ -15,7 +15,7 @@ export type StoredFile = {
   original_filename?: string;
 };
 
-export type StorageFolder = 'resumes' | 'cover-letters' | 'company-logos';
+export type StorageFolder = 'resumes' | 'cover-letters' | 'company-logos' | 'profile-photos';
 
 function uploadToCloudinary(
   file: Express.Multer.File,
@@ -61,7 +61,7 @@ async function uploadToLocalDisk(file: Express.Multer.File, folder: StorageFolde
   await fs.writeFile(path.join(dir, name), file.buffer);
 
   return {
-    // Resumes and cover letters are private (authenticated route, #59); logos are public
+    // Resumes, cover letters and profile photos are private (authenticated route, #59); logos are public
     secure_url:
       folder === 'company-logos'
         ? `${env.PUBLIC_API_URL.replace(/\/$/, '')}/uploads/${folder}/${name}`
@@ -95,6 +95,7 @@ const ALLOWED_TYPES: Record<StorageFolder, string[]> = {
   resumes: ['pdf', 'docx', 'doc'],
   'cover-letters': ['pdf', 'docx', 'doc'],
   'company-logos': ['png', 'jpg', 'webp'],
+  'profile-photos': ['png', 'jpg', 'webp'],
 };
 
 /** Store an uploaded file with the configured driver (STORAGE_DRIVER). */
@@ -105,7 +106,7 @@ export async function storeFile(file: Express.Multer.File, folder: StorageFolder
   }
 
   if (env.STORAGE_DRIVER === 'cloudinary') {
-    return uploadToCloudinary(file, folder, folder === 'company-logos' ? 'image' : 'raw');
+    return uploadToCloudinary(file, folder, folder === 'company-logos' || folder === 'profile-photos' ? 'image' : 'raw');
   }
   return uploadToLocalDisk(file, folder);
 }
@@ -116,7 +117,7 @@ export async function storeFile(file: Express.Multer.File, folder: StorageFolder
  */
 export async function deleteStoredFile(url?: string | null): Promise<void> {
   if (!url) return;
-  const match = /\/(resumes|cover-letters|company-logos)\/([a-f0-9]{32}\.[a-z0-9]{1,5})$/.exec(url);
+  const match = /\/(resumes|cover-letters|company-logos|profile-photos)\/([a-f0-9]{32}\.[a-z0-9]{1,5})$/.exec(url);
   if (!match) return;
   try {
     await fs.unlink(path.resolve(process.cwd(), env.UPLOADS_DIR, match[1], match[2]));

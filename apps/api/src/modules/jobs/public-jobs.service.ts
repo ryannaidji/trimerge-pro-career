@@ -1,10 +1,9 @@
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { employerProfiles, jobs, type JobRow } from '../../db/schema';
 import { publicJob, withId } from '../../db/mappers';
 import { AppError } from '../../utils/app-error';
-import { ListJobsQuery } from './job.schemas';
-import { assertId, jobKeywordFilter, jobLocationFilter, pageParams } from './job.service';
+import { assertId, jobListFilters, pageParams } from './job.service';
 
 /** Add the employer's public company name and logo to each job (#53). Tags are never included. */
 async function withCompany(rows: JobRow[]) {
@@ -24,19 +23,14 @@ async function withCompany(rows: JobRow[]) {
 }
 
 export const publicJobService = {
-  async list(query: ListJobsQuery) {
-    const { employmentType, department, location, search } = query;
+  async list(raw: unknown) {
+    const { query, conditions, orderBy } = jobListFilters(raw);
     const { page, limit, offset } = pageParams(query.page, query.limit, 10);
-
-    const conditions: SQL[] = [eq(jobs.status, 'OPEN')];
-    if (employmentType) conditions.push(eq(jobs.employmentType, employmentType));
-    if (department) conditions.push(eq(jobs.department, department));
-    if (location) conditions.push(jobLocationFilter(location));
-    if (search) conditions.push(jobKeywordFilter(search));
+    conditions.push(eq(jobs.status, 'OPEN'));
     const where = and(...conditions);
 
     const [rows, total] = await Promise.all([
-      db.select().from(jobs).where(where).orderBy(desc(jobs.createdAt), desc(jobs.id)).offset(offset).limit(limit),
+      db.select().from(jobs).where(where).orderBy(...orderBy).offset(offset).limit(limit),
       db.$count(jobs, where),
     ]);
 

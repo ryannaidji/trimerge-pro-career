@@ -15,11 +15,14 @@ import {
   sha256,
   storeRefreshToken,
 } from '../auth/auth.store';
-import { upsertCandidateProfile } from '../candidates/candidate.service';
+import { candidateProfiles } from '../../db/schema';
+import { deriveLocation, upsertCandidateProfile } from '../candidates/candidate.service';
+import { CANDIDATE_ONBOARDING_LAST_STEP } from '../candidates/candidate.constants';
 import { generateOtp } from '../../utils/generate-otp';
 import { generateTokens } from '../../utils/generate-tokens';
 import { sendVerificationOtpEmail } from '../../lib/mailgun';
 import {
+  CandidateOnboardingProgressInput,
   CandidateStep2Input,
   CandidateStep3Input,
   OnboardingRegisterInput,
@@ -288,4 +291,56 @@ export const onboardingService = {
     };
   },
 
+  /**
+   * Saves one step of the Indeed-style candidate onboarding (any subset of the profile fields) and
+   * moves the resume point to the next step. Going back to an earlier step never moves it backwards.
+   */
+  async saveCandidateProgress(userId: string, input: CandidateOnboardingProgressInput) {
+    const user = await getVerifiedTalent(userId);
+    const { step, ...fields } = input;
+
+    const location = deriveLocation(fields);
+    const profile = await upsertCandidateProfile(user.id, {
+      ...fields,
+      ...(location !== undefined ? { location } : {}),
+      // The summary is also shown as the bio elsewhere (same as the former step 3)
+      ...(fields.professionalSummary !== undefined ? { bio: fields.professionalSummary } : {}),
+    });
+
+    const onboardingStep = Math.min(Math.max(user.onboardingStep ?? 1, step + 1), CANDIDATE_ONBOARDING_LAST_STEP);
+    if (!user.onboardingCompleted) {
+      await db.update(users).set({ onboardingStep }).where(eq(users.id, user.id));
+    }
+
+    return {
+      message: 'Onboarding progress saved.',
+      onboardingStep: user.onboardingCompleted ? user.onboardingStep : onboardingStep,
+      onboardingCompleted: user.onboardingCompleted ?? false,
+      profile,
+    };
+  },
+
+  /** Finishes the candidate onboarding once the fields recruiters rely on are filled in. */
+  async completeCandidateOnboarding(userId: string) {
+    const user = await getVerifiedTalent(userId);
+    const [profile] = await db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, user.id)).limit(1);
+
+    const missing: string[] = [];
+    if (!profile?.city) missing.push('city');
+    if (!profile?.jobTitleOrDesiredRole) missing.push('desired job title');
+    if (missing.length) {
+      throw new AppError(`Please add your ${missing.join(' and ')} before finishing.`, 400);
+    }
+
+    await db
+      .update(users)
+      .set({ onboardingStep: CANDIDATE_ONBOARDING_LAST_STEP, onboardingCompleted: true })
+      .where(eq(users.id, user.id));
+
+    return {
+      message: 'Candidate onboarding completed successfully.',
+      onboardingStep: CANDIDATE_ONBOARDING_LAST_STEP,
+      onboardingCompleted: true,
+    };
+  },
 };

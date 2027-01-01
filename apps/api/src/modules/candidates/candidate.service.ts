@@ -1,9 +1,10 @@
 import { count, desc, eq, inArray } from 'drizzle-orm';
 import { AppError } from '../../utils/app-error';
 import { db, type DbOrTx } from '../../db/client';
-import { applications, candidateProfiles, jobs, type CandidateProfileRow } from '../../db/schema';
+import { applications, candidateProfiles, jobs, users, type CandidateProfileRow } from '../../db/schema';
 import { candidateApplication, isUuid, toUser, withId } from '../../db/mappers';
 import { findUserById, isUniqueViolation } from '../users/user.queries';
+import { deleteStoredFile, storeFile } from '../../lib/storage';
 import { CreateCandidateProfileInput, UpdateCandidateProfileInput } from './candidate.schemas';
 
 type CandidateProfileValues = Partial<Omit<CandidateProfileRow, 'id' | 'userId' | 'createdAt' | 'updatedAt'>>;
@@ -25,11 +26,52 @@ export async function upsertCandidateProfile(userId: string, values: CandidatePr
   return withId(row!);
 }
 
+const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
+/**
+ * The display `location` ("Austin, TX" or "Lyon, France") built from the structured fields, so
+ * talent search, AI matching and the employer views keep working with one string.
+ * Returns undefined (unchanged) when the city is not part of the update.
+ */
+export function deriveLocation(input: { city?: string | null; state?: string | null; country?: string | null }) {
+  if (input.city === undefined) return undefined;
+  if (!input.city) return null;
+  const country = input.country ?? 'US';
+  if (country === 'US') return input.state ? `${input.city}, ${input.state}` : input.city;
+  let countryName: string = country;
+  try { countryName = regionNames.of(country) ?? country; } catch { /* unknown code: keep it */ }
+  return [input.city, input.state, countryName].filter(Boolean).join(', ');
+}
+
 async function findProfileByUserId(userId: string) {
   if (!isUuid(userId)) return null;
   const [row] = await db.select().from(candidateProfiles).where(eq(candidateProfiles.userId, userId)).limit(1);
   return row ?? null;
 }
+
+/**
+ * Profile photo (Profile > About you), stored privately like resumes and kept on the user
+ * account (users.avatar_url). Replacing or removing it deletes the previous file.
+ */
+export const profilePhotoService = {
+  async upload(userId: string, file: Express.Multer.File | undefined) {
+    if (!file?.buffer?.length) throw new AppError('Photo file is required', 400);
+    const user = await findUserById(userId);
+    if (!user) throw new AppError('User not found', 404);
+    const stored = await storeFile(file, 'profile-photos');
+    await db.update(users).set({ avatarUrl: stored.secure_url, updatedAt: new Date() }).where(eq(users.id, user.id));
+    await deleteStoredFile(user.avatarUrl);
+    return { avatarUrl: stored.secure_url };
+  },
+
+  async remove(userId: string) {
+    const user = await findUserById(userId);
+    if (!user) throw new AppError('User not found', 404);
+    await db.update(users).set({ avatarUrl: null, updatedAt: new Date() }).where(eq(users.id, user.id));
+    await deleteStoredFile(user.avatarUrl);
+    return { avatarUrl: null };
+  },
+};
 
 export const candidateService = {
   async create(userId: string, input: CreateCandidateProfileInput) {
@@ -76,10 +118,32 @@ export const candidateService = {
     if (!isUuid(userId)) {
       throw new AppError('User not found', 404);
     }
-    // Create the profile if the candidate skipped onboarding, so "My profile" always works (#50)
-    const profile = await upsertCandidateProfile(userId, input);
+    const { firstName, lastName, ...fields } = input;
+    const location = deriveLocation(fields);
+    const values: CandidateProfileValues = { ...fields, ...(location !== undefined ? { location } : {}) };
+    // The single-value fields that talent search, AI matching and the recruiter views read
+    // follow the lists: first desired title, and the current (else first) job of the history
+    if (fields.desiredJobTitles) values.jobTitleOrDesiredRole = fields.desiredJobTitles[0] ?? null;
+    if (fields.experiences) {
+      const latest = fields.experiences.find((e) => e.current) ?? fields.experiences[0];
+      values.recentJobTitle = latest?.title ?? null;
+      values.recentEmployer = latest?.employer ?? null;
+    }
 
-    return { profile };
+    return db.transaction(async (tx) => {
+      let user: { firstName: string; lastName: string } | undefined;
+      if (firstName !== undefined || lastName !== undefined) {
+        [user] = await tx
+          .update(users)
+          .set({ ...(firstName !== undefined ? { firstName } : {}), ...(lastName !== undefined ? { lastName } : {}), updatedAt: new Date() })
+          .where(eq(users.id, userId))
+          .returning({ firstName: users.firstName, lastName: users.lastName });
+        if (!user) throw new AppError('User not found', 404);
+      }
+      // Create the profile if the candidate skipped onboarding, so "My profile" always works (#50)
+      const profile = await upsertCandidateProfile(userId, values, tx);
+      return user ? { profile, user } : { profile };
+    });
   },
 
   async getById(id: string) {
@@ -147,7 +211,8 @@ export const candidateService = {
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       },
-      candidateProfile: withId(profile),
+      // The candidate chose to hide their phone number from recruiters
+      candidateProfile: withId(profile.phoneVisible === false ? { ...profile, phoneNumber: null } : profile),
       applicationSummary: {
         totalApplications,
         pendingApplications: countOf('PENDING'),

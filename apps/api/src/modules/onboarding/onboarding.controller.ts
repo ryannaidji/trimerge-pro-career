@@ -66,3 +66,21 @@ export const saveCandidateStep3 = async (req: Request, res: Response, next: Next
   }
 };
 
+
+export const saveCandidateProgress = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await onboardingService.saveCandidateProgress(req.user!.userId, req.body);
+    res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const completeCandidateOnboarding = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await onboardingService.completeCandidateOnboarding(req.user!.userId);
+    res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+};

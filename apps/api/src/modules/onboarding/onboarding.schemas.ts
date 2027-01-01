@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { candidateOnboardingFields } from '../candidates/candidate.schemas';
+import { CANDIDATE_ONBOARDING_LAST_STEP } from '../candidates/candidate.constants';
 
 export const onboardingRegisterSchema = z
   .object({
@@ -44,9 +46,15 @@ export const candidateStep3Schema = z.object({
 });
 
 
+/** One step of the candidate onboarding wizard: the step just saved plus any of the profile fields. */
+export const candidateOnboardingProgressSchema = z.object({
+  step: z.number().int().min(1).max(CANDIDATE_ONBOARDING_LAST_STEP),
+  ...candidateOnboardingFields,
+});
 
 export type OnboardingRegisterInput = z.infer<typeof onboardingRegisterSchema>;
 export type OnboardingVerifyEmailInput = z.infer<typeof onboardingVerifyEmailSchema>;
 export type OnboardingResendVerificationInput = z.infer<typeof onboardingResendVerificationSchema>;
 export type CandidateStep2Input = z.infer<typeof candidateStep2Schema>;
 export type CandidateStep3Input = z.infer<typeof candidateStep3Schema>;
+export type CandidateOnboardingProgressInput = z.infer<typeof candidateOnboardingProgressSchema>;

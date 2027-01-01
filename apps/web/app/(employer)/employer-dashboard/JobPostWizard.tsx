@@ -12,7 +12,7 @@ import { JOB_DEPARTMENTS, departmentLabel } from '@/app/util/departments';
 import { US_STATES } from '@/app/util/locationOptions';
 import { checkInclusiveLanguage, draftJobDescription } from '@/app/util/jobDescriptionAssistant';
 import {
-  BENEFIT_OPTIONS, HIRING_TIMEFRAME_OPTIONS, JOB_TYPE_OPTIONS, LOCATION_TYPE_OPTIONS,
+  BENEFIT_OPTIONS, EXPERIENCE_LEVEL_OPTIONS, HIRING_TIMEFRAME_OPTIONS, JOB_TYPE_OPTIONS, LOCATION_TYPE_OPTIONS,
   PAY_DISPLAY_OPTIONS, PAY_RATE_OPTIONS, formatPay, labelOf,
 } from '@/app/util/jobPostOptions';
 import { useCreateJob } from '@/hooks/useCreateJob';
@@ -70,6 +70,7 @@ export type WizardJob = {
   usCitizenRequired?: boolean;
   numberOfHires?: number;
   hiringTimeframe?: string;
+  experienceLevel?: string | null;
   payDisplay?: string;
   payRate?: string;
   screeningQuestions?: string[];
@@ -97,6 +98,7 @@ type Form = {
   numberOfHires: string;
   hiringTimeframe: string;
   employmentType: string;
+  experienceLevel: string;
   payDisplay: string;
   payMin: string;
   payMax: string;
@@ -115,7 +117,7 @@ type Form = {
 const emptyForm = (): Form => ({
   title: '', department: 'ENGINEERING', locationType: '', state: '', city: '',
   residencyRequired: null, usCitizenRequired: null, numberOfHires: '1', hiringTimeframe: '',
-  employmentType: '', payDisplay: 'RANGE', payMin: '', payMax: '', payRate: 'HOUR', benefits: [],
+  employmentType: '', experienceLevel: '', payDisplay: 'RANGE', payMin: '', payMax: '', payRate: 'HOUR', benefits: [],
   positionSummary: '', keyResponsibilities: '', minQualifications: '', preferredQualifications: '',
   skills: '', screeningQuestions: [], status: 'OPEN',
   settings: { method: 'PLATFORM', email: '', resume: 'OPTIONAL', updatesEmail: '', accommodationsContact: '', fairChance: false, backgroundCheck: false },
@@ -153,6 +155,7 @@ const formFromJob = (job: WizardJob): Form => {
     numberOfHires: job.numberOfHires != null ? String(job.numberOfHires) : '1',
     hiringTimeframe: job.hiringTimeframe ?? '',
     employmentType: job.employmentType ?? '',
+    experienceLevel: job.experienceLevel ?? '',
     payDisplay,
     payMin: job.salaryMin != null ? String(job.salaryMin) : '',
     payMax: job.salaryMax != null ? String(job.salaryMax) : '',
@@ -339,6 +342,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
       currency: 'USD',
       ...(form.employmentType ? { employmentType: form.employmentType } : { employmentType: 'FULL_TIME' }),
       ...(form.locationType && { locationType: form.locationType }),
+      experienceLevel: form.experienceLevel || null,
       ...(form.residencyRequired !== null && { residencyRequired: form.residencyRequired }),
       ...(form.usCitizenRequired !== null && { usCitizenRequired: form.usCitizenRequired }),
       ...(Number(form.numberOfHires) >= 1 && { numberOfHires: Math.floor(Number(form.numberOfHires)) }),
@@ -389,6 +393,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
     { label: 'Location', value: `${locationTypeLabel}${form.locationType ? ` · ${locationString(form)}` : ''}`, step: 3 },
     { label: 'U.S. citizenship', value: form.usCitizenRequired ? 'Required' : 'Not required', step: 3 },
     { label: 'Job type', value: labelOf(JOB_TYPE_OPTIONS, form.employmentType), step: 6 },
+    { label: 'Experience level', value: labelOf(EXPERIENCE_LEVEL_OPTIONS, form.experienceLevel) || '—', step: 6 },
     { label: 'Pay', value: payLine || '—', step: 7 },
     { label: 'Benefits', value: form.benefits.length ? form.benefits.join(', ') : 'None selected', step: 8 },
     { label: 'Job description', value: form.positionSummary ? <span className="rte-display" dangerouslySetInnerHTML={{ __html: form.positionSummary }} /> : '—', step: 9 },
@@ -546,6 +551,9 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
               <h2 style={h2}>Job type *</h2>
               <p style={sub}>Select the type that best describes this position.</p>
               <ChoiceList name="job-type" value={form.employmentType} onChange={(v) => set('employmentType', v)} options={JOB_TYPE_OPTIONS} />
+              <h2 style={{ ...h2, marginTop: '1.5rem' }}>Experience level</h2>
+              <p style={sub}>Optional. Candidates can filter jobs by it.</p>
+              <ChoiceList name="experience-level" value={form.experienceLevel} onChange={(v) => set('experienceLevel', v)} options={EXPERIENCE_LEVEL_OPTIONS} />
             </div>
           )}
 
@@ -796,6 +804,7 @@ export default function JobPostWizard({ companyName, previousJobs, editingJob, o
               {form.preferredQualifications && <><h3 style={{ marginTop: '1.25rem' }}>Preferred qualifications</h3><div className="rte-display" dangerouslySetInnerHTML={{ __html: form.preferredQualifications }} /></>}
               <div style={{ marginTop: '1.25rem', display: 'grid', gap: '0.35rem', color: '#0f172a' }}>
                 <p style={{ margin: 0 }}>Job type: {labelOf(JOB_TYPE_OPTIONS, form.employmentType)}</p>
+                {form.experienceLevel && <p style={{ margin: 0 }}>Experience level: {labelOf(EXPERIENCE_LEVEL_OPTIONS, form.experienceLevel)}</p>}
                 {payLine && <p style={{ margin: 0 }}>Pay: {payLine}</p>}
                 {form.benefits.length > 0 && <p style={{ margin: 0 }}>Benefits: {form.benefits.join(', ')}</p>}
                 <p style={{ margin: 0 }}>Work Location: {locationTypeLabel}</p>

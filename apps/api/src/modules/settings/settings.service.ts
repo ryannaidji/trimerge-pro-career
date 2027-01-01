@@ -5,10 +5,21 @@ import { db } from '../../db/client';
 import { users } from '../../db/schema';
 import { findUserById } from '../users/user.queries';
 import { revokeAllRefreshTokens } from '../auth/auth.store';
-import { ChangePasswordInput } from './settings.schemas';
+import { ChangePasswordInput, UpdateNameInput } from './settings.schemas';
 import { env } from '../../config/env';
 
 export const settingsService = {
+  /** First and last name of the signed-in account (users.first_name / last_name). */
+  async updateName(userId: string, input: UpdateNameInput) {
+    const [user] = await db
+      .update(users)
+      .set({ firstName: input.firstName, lastName: input.lastName, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning({ firstName: users.firstName, lastName: users.lastName });
+    if (!user) throw new AppError('User not found', 404);
+    return { message: 'Your name has been saved.', user };
+  },
+
   async changePassword(userId: string, input: ChangePasswordInput) {
     const user = await findUserById(userId);
 

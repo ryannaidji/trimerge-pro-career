@@ -53,7 +53,7 @@ export default function AskTriMergeAI() {
 
   const candidateActions = [
     { href: '/browse-jobs', label: 'Find jobs', icon: Search, reply: "Great! You can search and filter every open role here." },
-    { href: '/personal-information/step-one', label: 'Resume help', icon: FileText, reply: 'Head here to upload your resume and credentials.' },
+    { href: '/profile', label: 'Resume help', icon: FileText, reply: 'Head here to upload your resume and credentials.' },
   ]
 
   const employerActions = [

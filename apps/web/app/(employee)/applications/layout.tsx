@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { RequireRole } from "@/app/components/ui/RouteGuards";
 
 export const metadata: Metadata = {
-  title: "My Applications",
-  description: "Track the status of your job applications.",
+  title: "My Jobs",
+  description: "Your saved jobs and applications.",
   robots: { index: false, follow: false },
 };
 

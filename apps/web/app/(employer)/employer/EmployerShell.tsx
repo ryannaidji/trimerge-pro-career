@@ -1,8 +1,8 @@
 "use client";
 
-// Employer portal shell (TriMerge brand, see docs/brand-redesign.md): navy sidebar with the logo,
-// labeled links and the signed-in recruiter; top bar with the current section (Help, Notifications,
-// account, Ask TriMerge); page content.
+// Employer portal shell (docs/employer-portal.md): one white top bar with the logo, the section
+// tabs, "Post a job", Help, Notifications, the account menu and Ask TriMerge; the pages use the
+// full width below it. On phones the tabs scroll sideways under the logo row.
 // Author: Ryan Naidji
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
@@ -40,49 +40,34 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
   const { state, logout } = useUser();
   const user = state.user;
   const createActive = pathname.startsWith("/employer/jobs/new");
-  const current = createActive ? "Create a job post" : EMPLOYER_NAV.find((item) => isActive(pathname, item))?.label ?? "Employer portal";
   const name = [user?.profile?.firstName, user?.profile?.lastName].filter(Boolean).join(" ");
   const initials = (name || user?.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
   return (
     <div className="emp-shell">
-      <nav className="emp-rail" aria-label="Employer navigation">
-        <Link href="/employer" className="emp-rail-brand" aria-label="TriMergePRO Careers employer home">
-          <Image src="/Logo.png" alt="TriMergePRO Logo" width={190} height={84} style={{ objectFit: "contain" }} priority />
-        </Link>
-        <Link href="/employer/jobs/new" className={`emp-rail-create${createActive ? " is-active" : ""}`} aria-current={createActive ? "page" : undefined} title="Create a job post">
-          <Plus size={18} aria-hidden />
-          <span className="emp-rail-label">Create a job post</span>
-        </Link>
-        <p className="emp-rail-section" aria-hidden="true">Recruiting</p>
-        <ul className="emp-rail-list">
-          {EMPLOYER_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(pathname, item);
-            return (
-              <li key={item.href}>
-                <Link href={item.href} className={`emp-rail-link${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} title={item.label}>
-                  <Icon size={19} aria-hidden />
-                  <span className="emp-rail-label">{item.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="emp-rail-foot">
-          <strong>{name || "TriMerge recruiter"}</strong>
-          <span>{user?.email ?? ""}</span>
-        </div>
-      </nav>
-
-      <div className="emp-body">
-        <header className="emp-topbar">
-          <div className="emp-topbar-context">
-            <span>TriMerge recruiting · {current}</span>
-            <strong>{user?.profile?.firstName ? `Welcome back, ${user.profile.firstName}` : "Welcome back"}</strong>
-          </div>
+      <header className="emp-top">
+        <div className="emp-top-row">
+          <Link href="/employer" className="emp-top-brand" aria-label="TriMergePRO Careers employer home">
+            <Image src="/Logo.png" alt="TriMergePRO Logo" width={190} height={84} style={{ objectFit: "contain" }} priority />
+            <span className="emp-top-tag">Recruiting</span>
+          </Link>
+          <nav className="emp-tabs" aria-label="Employer navigation">
+            <ul>
+              {EMPLOYER_NAV.map((item) => {
+                const active = isActive(pathname, item);
+                return (
+                  <li key={item.href}>
+                    <Link href={item.href} className={active ? "is-active" : undefined} aria-current={active ? "page" : undefined}>{item.label}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
           <div className="emp-topbar-actions">
-            <TopMenu id="employer-help-menu" label="Help" icon={<CircleHelp size={18} aria-hidden />} showLabel>
+            <Link href="/employer/jobs/new" className={`emp-post-btn${createActive ? " is-active" : ""}`} aria-current={createActive ? "page" : undefined}>
+              <Plus size={17} aria-hidden /> <span className="emp-post-label">Post a job</span>
+            </Link>
+            <TopMenu id="employer-help-menu" label="Help" icon={<CircleHelp size={19} aria-hidden />}>
               <li><button type="button" onClick={() => openAskTriMerge()}><Bot size={15} aria-hidden /> Ask TriMerge a question</button></li>
               <li><a href="mailto:careers@trimergeconsulting.com?subject=Employer%20support"><Mail size={15} aria-hidden /> Contact TriMerge support</a></li>
               <li><Link href="/privacy-policy">Privacy policy</Link></li>
@@ -90,23 +75,23 @@ export default function EmployerShell({ children }: { children: React.ReactNode 
               <li><Link href="/accessibility-statement">Accessibility statement</Link></li>
             </TopMenu>
             <NotificationsMenu pathname={pathname} />
+            <button type="button" className="emp-top-btn" aria-label="Ask TriMerge" title="Ask TriMerge" onClick={() => openAskTriMerge()}>
+              <Bot size={19} aria-hidden />
+            </button>
             <TopMenu
               id="employer-account-menu"
               label={`Account menu${user?.email ? ` (${user.email})` : ""}`}
               icon={<span className="emp-avatar" aria-hidden="true">{initials}</span>}
-              text={<span className="emp-account-email">{name || user?.email || "Account"}</span>}
               chevron
             >
+              <li className="emp-menu-who"><strong>{name || "TriMerge recruiter"}</strong><span>{user?.email ?? ""}</span></li>
               <li><Link href="/settings"><Settings size={15} aria-hidden /> Settings</Link></li>
               <li><button type="button" onClick={() => logout()} className="emp-logout"><LogOut size={15} aria-hidden /> Log out</button></li>
             </TopMenu>
-            <button type="button" className="emp-ask-btn" aria-label="Ask TriMerge" onClick={() => openAskTriMerge()}>
-              <Bot size={18} aria-hidden /> <span className="emp-ask-label">Ask TriMerge</span>
-            </button>
           </div>
-        </header>
-        <div className="emp-content">{children}</div>
-      </div>
+        </div>
+      </header>
+      <div className="emp-content">{children}</div>
     </div>
   );
 }
@@ -139,7 +124,7 @@ function TopMenu({ id, label, icon, text, showLabel = false, chevron = false, ba
       <button
         ref={btn}
         type="button"
-        className="emp-topbar-btn"
+        className="emp-top-btn"
         aria-expanded={open}
         aria-controls={id}
         // Always named: on phones only the icon is visible

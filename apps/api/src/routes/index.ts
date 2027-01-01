@@ -11,6 +11,7 @@ import adminRouter from '../modules/admin/admin.routes';
 import dashboardRouter from '../modules/dashboard/dashboard.routes';
 import settingsRouter from '../modules/settings/settings.routes';
 import publicJobsRouter from '../modules/jobs/public-jobs.routes';
+import locationRouter from '../modules/locations/location.routes';
 import filesRouter from '../modules/files/files.routes';
 import accountRouter from '../modules/account/account.routes';
 import invitationRouter from '../modules/invitations/invitation.routes';
@@ -54,6 +55,7 @@ router.use('/api/v1/invitations', invitationRouter);
 router.use('/api/v1/dashboard', dashboardRouter);
 router.use('/api/v1/settings', settingsRouter);
 router.use('/api/v1/public/jobs', publicJobsRouter);
+router.use('/api/v1/public/locations', locationRouter);
 router.use('/api/v1/files', filesRouter);
 
 export default router;

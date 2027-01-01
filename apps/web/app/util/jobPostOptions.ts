@@ -24,6 +24,14 @@ export const JOB_TYPE_OPTIONS = [
   { value: 'INTERNSHIP', label: 'Internship' },
 ] as const;
 
+// Experience the job asks for; used by the Browse jobs filter (docs/job-search-filters.md)
+export const EXPERIENCE_LEVEL_OPTIONS = [
+  { value: 'NO_EXPERIENCE', label: 'No experience needed' },
+  { value: 'ENTRY', label: 'Entry level' },
+  { value: 'MID', label: 'Mid level' },
+  { value: 'SENIOR', label: 'Senior level' },
+] as const;
+
 export const PAY_DISPLAY_OPTIONS = [
   { value: 'RANGE', label: 'Range' },
   { value: 'STARTING', label: 'Starting amount' },

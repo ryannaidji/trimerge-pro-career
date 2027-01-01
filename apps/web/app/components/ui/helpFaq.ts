@@ -9,9 +9,9 @@ export type FaqEntry = {
 };
 
 export const FAQ: FaqEntry[] = [
-  { keywords: ['apply', 'application', 'candidature', 'postuler'], answer: 'Open Browse Jobs, select a job and click "Apply Now". You need a free candidate account; you can follow every application from My Applications.', link: { href: '/browse-jobs', label: 'Browse jobs' } },
-  { keywords: ['status', 'track', 'my applications', 'heard back', 'response'], answer: 'Your applications and their status (pending, reviewed, shortlisted, rejected) are listed in My Applications. You also get an email when an employer updates the status.', link: { href: '/applications', label: 'My applications' } },
-  { keywords: ['resume', 'cv', 'upload', 'document'], answer: 'You can upload a resume (PDF, DOC or DOCX, up to 5 MB) during registration or when you apply.', link: { href: '/personal-information/step-one', label: 'Upload my resume' } },
+  { keywords: ['apply', 'application', 'candidature', 'postuler'], answer: 'Open Browse Jobs, select a job and click "Apply Now". You need a free candidate account; you can follow every application from My jobs.', link: { href: '/browse-jobs', label: 'Browse jobs' } },
+  { keywords: ['status', 'track', 'my applications', 'heard back', 'response'], answer: 'Your applications and their status (pending, reviewed, shortlisted, rejected) are listed in My jobs. You also get an email when an employer updates the status.', link: { href: '/applications', label: 'My jobs' } },
+  { keywords: ['resume', 'cv', 'upload', 'document'], answer: 'You can upload a resume (PDF, DOC or DOCX, up to 5 MB) during registration or when you apply.', link: { href: '/profile', label: 'Upload my resume' } },
   { keywords: ['account', 'sign up', 'signup', 'register', 'create', 'join'], answer: 'Create a free candidate account (TriMerge recruiters are invited). We send a verification code to your email to activate it.', link: { href: '/join-now', label: 'Create an account' } },
   { keywords: ['password', 'forgot', 'reset', 'locked', 'login', 'log in', 'sign in'], answer: 'If you forgot your password, request a reset code by email and choose a new password.', link: { href: '/forgot-password', label: 'Reset my password' } },
   { keywords: ['code', 'verify', 'verification', 'email', 'otp'], answer: 'Verification codes expire after 10 minutes. If yours expired, sign in again and request a new code. Check your spam folder too.', link: { href: '/login', label: 'Sign in' } },

@@ -1,0 +1,1 @@
+ALTER TABLE "candidate_profiles" ADD COLUMN "phone_visible" boolean DEFAULT true NOT NULL;

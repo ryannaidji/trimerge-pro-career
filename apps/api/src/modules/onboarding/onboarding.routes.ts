@@ -11,6 +11,7 @@ import {
   onboardingResendVerificationSchema,
   candidateStep2Schema,
   candidateStep3Schema,
+  candidateOnboardingProgressSchema,
 } from './onboarding.schemas';
 import {
   registerOnboarding,
@@ -19,6 +20,8 @@ import {
   getOnboardingStatus,
   saveCandidateStep2,
   saveCandidateStep3,
+  saveCandidateProgress,
+  completeCandidateOnboarding,
 } from './onboarding.controller';
 
 const router = Router();
@@ -274,5 +277,78 @@ router.post(
   saveCandidateStep3
 );
 
+/**
+ * @swagger
+ * /api/v1/onboarding/candidate:
+ *   put:
+ *     summary: Save one step of the candidate onboarding
+ *     description: |
+ *       Indeed-style onboarding in five steps (1 resume, 2 contact and location, 3 job preferences,
+ *       4 experience and skills, 5 review). Send the step just saved and any profile fields; omitted
+ *       fields are unchanged and empty strings clear a field. The resume itself goes through
+ *       /api/v1/resumes/upload, which also returns pre-fill suggestions. `location` is derived from
+ *       city, state and country. See docs/candidate-onboarding.md.
+ *     tags: [Onboarding]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [step]
+ *             properties:
+ *               step: { type: integer, minimum: 1, maximum: 5 }
+ *               phoneNumber: { type: string }
+ *               country: { type: string, example: US, description: ISO 3166 two-letter code }
+ *               city: { type: string }
+ *               state: { type: string }
+ *               postalCode: { type: string }
+ *               willingToRelocate: { type: boolean }
+ *               jobTitleOrDesiredRole: { type: string }
+ *               desiredJobTypes: { type: array, items: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, TEMPORARY, INTERNSHIP] } }
+ *               desiredWorkSettings: { type: array, items: { type: string, enum: [IN_PERSON, HYBRID, REMOTE] } }
+ *               desiredPayMin: { type: integer, nullable: true }
+ *               desiredPayPeriod: { type: string, enum: [HOUR, DAY, WEEK, MONTH, YEAR] }
+ *               availability: { type: string, enum: [IMMEDIATELY, WITHIN_2_WEEKS, WITHIN_1_MONTH, MORE_THAN_1_MONTH] }
+ *               workAuthorized: { type: boolean, nullable: true }
+ *               requiresSponsorship: { type: boolean, nullable: true }
+ *               securityClearance: { type: string, enum: [NONE, PUBLIC_TRUST, SECRET, TOP_SECRET, TS_SCI] }
+ *               yearsOfExperience: { type: string }
+ *               recentJobTitle: { type: string }
+ *               recentEmployer: { type: string }
+ *               educationLevel: { type: string, enum: [HIGH_SCHOOL, ASSOCIATE, BACHELOR, MASTER, DOCTORATE, OTHER] }
+ *               skills: { type: array, items: { type: string } }
+ *               professionalSummary: { type: string, maxLength: 800 }
+ *               linkedinUrl: { type: string }
+ *     responses:
+ *       200:
+ *         description: Progress saved; returns the step to resume at and the profile
+ */
+router.put(
+  '/candidate',
+  requireAuth,
+  requireRole('TALENT'),
+  validateRequest(candidateOnboardingProgressSchema),
+  saveCandidateProgress
+);
+
+/**
+ * @swagger
+ * /api/v1/onboarding/candidate/complete:
+ *   post:
+ *     summary: Finish the candidate onboarding
+ *     description: Requires a city and a desired job title on the profile.
+ *     tags: [Onboarding]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Onboarding completed
+ *       400:
+ *         description: Required profile fields are missing
+ */
+router.post('/candidate/complete', requireAuth, requireRole('TALENT'), completeCandidateOnboarding);
 
 export default router;

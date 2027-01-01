@@ -11,7 +11,7 @@ authentication (`requireAuth`), role (`requireRole`) and ownership (in the servi
 |---|---|---|---|---|
 | Auth / onboarding (public) | register, verify, resend, login, forgot/reset password, refresh | – | – | n/a · rate limited |
 | Auth | `GET /auth/me`, `GET /onboarding/status`, `PATCH /settings/change-password` | ✔ | any | own account |
-| Candidate onboarding | `POST /onboarding/candidate/step-2`, `step-3` | ✔ | TALENT | own profile |
+| Candidate onboarding | `PUT /onboarding/candidate`, `POST /onboarding/candidate/complete`, `POST /onboarding/candidate/step-2`, `step-3` | ✔ | TALENT (verified) | own profile |
 | Employer onboarding | `POST /onboarding/recruiter/step-2`, `step-3` | ✔ | EMPLOYER | own profile |
 | Candidate profile | `POST /candidates`, `GET/PUT /candidates/me` | ✔ | TALENT | own profile |
 | Candidate profile by id | `GET /candidates/:id` | ✔ | **EMPLOYER, ADMIN** (was: any user) | – |
@@ -23,6 +23,9 @@ authentication (`requireAuth`), role (`requireRole`) and ownership (in the servi
 | Jobs | `PUT/DELETE /jobs/:id` | ✔ | EMPLOYER | `job.employerId === user` |
 | Jobs | `GET /jobs`, `GET /jobs/:id` | ✔ | any | – |
 | Public jobs | `GET /public/jobs`, `GET /public/jobs/:id` | – | – | open jobs only |
+| Location suggestions | `GET /public/locations?q=`, `GET /public/locations/nearest?lat=&lng=` | – | – | bundled US city list; query capped at 80 characters; coordinates (rounded by the page) are validated and never stored or logged |
+| Candidate photo | `POST/DELETE /candidates/me/photo` | ✔ | TALENT | own photo; JPG/PNG/WebP ≤ 2 MB checked from the bytes; stored privately and served by `/files/profile-photos/:name` to the owner, recruiters who received an application from them, and admins; old file deleted on replace, remove and account deletion |
+| Candidate phone | `PUT /candidates/me` (`phoneVisible`) | ✔ | TALENT | when off, the phone is removed from the applicant details, the pipeline and `GET /candidates/:id` |
 | Applications | `POST /applications` | **✔ (was: none)** | **TALENT (was: none)** | candidate = user |
 | Applications | `GET /applications/my-applications` | ✔ | TALENT | own applications |
 | Applications | `GET /applications`, `GET /applications/job/:jobId`, `PATCH /:id/status`, `POST /:id/ai-match/retry` | ✔ | EMPLOYER | `job.employerId === user` |

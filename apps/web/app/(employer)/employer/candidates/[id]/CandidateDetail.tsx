@@ -6,6 +6,7 @@
 // The side column also shows the advisory AI match (score, summary, skills) when the applicant was scored.
 // Data: GET /api/v1/applications/employer/:id. Author: Ryan Naidji
 import { useCallback, useEffect, useState } from "react";
+import { formatPhone } from "@/app/util/phone";
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Mail, MapPin, Phone } from "lucide-react";
 import { authFetch } from "@/app/util/session";
@@ -227,7 +228,7 @@ export default function CandidateDetail({ id }: { id: string }) {
           <div className="emp-card cd-box">
             <h2>Contact</h2>
             {c.email && <a href={`mailto:${c.email}`} className="cd-line"><Mail size={14} aria-hidden /> {c.email}</a>}
-            {c.phoneNumber && <a href={`tel:${c.phoneNumber}`} className="cd-line"><Phone size={14} aria-hidden /> {c.phoneNumber}</a>}
+            {c.phoneNumber && <a href={`tel:${c.phoneNumber}`} className="cd-line"><Phone size={14} aria-hidden /> {formatPhone(c.phoneNumber)}</a>}
           </div>
 
           {others.length > 0 && (

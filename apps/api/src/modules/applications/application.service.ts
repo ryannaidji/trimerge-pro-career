@@ -563,7 +563,7 @@ export const applicationService = {
                 portfolioUrl: profile.portfolioUrl,
                 linkedinUrl: profile.linkedinUrl,
                 githubUrl: profile.githubUrl,
-                phoneNumber: profile.phoneNumber,
+                phoneNumber: profile.phoneVisible === false ? undefined : profile.phoneNumber,
                 jobTitleOrDesiredRole: profile.jobTitleOrDesiredRole,
                 yearsOfExperience: profile.yearsOfExperience,
                 professionalSummary: profile.professionalSummary,

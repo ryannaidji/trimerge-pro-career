@@ -4,13 +4,27 @@
 // Author: Ryan Naidji
 import { sql } from 'drizzle-orm';
 import {
-  boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid,
+  boolean, check, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 import { ALL_DEPARTMENTS } from '../modules/jobs/departments';
 import {
-  APPLICATION_METHODS, EMPLOYMENT_TYPES, HIRING_TIMEFRAMES, LOCATION_TYPES, PAY_DISPLAYS, PAY_RATES, RESUME_REQUIREMENTS,
+  APPLICATION_METHODS, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, HIRING_TIMEFRAMES, LOCATION_TYPES, PAY_DISPLAYS, PAY_RATES, RESUME_REQUIREMENTS,
 } from '../modules/jobs/job.constants';
 import { APPLICATION_INTERESTS, APPLICATION_STATUSES } from '../modules/applications/application.constants';
+import {
+  AVAILABILITY_OPTIONS, EDUCATION_LEVELS, PAY_PERIODS, SECURITY_CLEARANCES,
+} from '../modules/candidates/candidate.constants';
+
+/** One job in a candidate's work history (Profile > Experience). Dates are "YYYY-MM". */
+export type CandidateExperience = {
+  title: string;
+  employer?: string | null;
+  location?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  current?: boolean;
+  description?: string | null;
+};
 
 // "IN ('A', 'B')" for a check constraint
 const oneOf = (values: readonly string[]) => sql.raw(values.map((v) => `'${v.replace(/'/g, "''")}'`).join(', '));
@@ -83,15 +97,48 @@ export const candidateProfiles = pgTable('candidate_profiles', {
   linkedinUrl: text(),
   githubUrl: text(),
   phoneNumber: text(),
+  // "Show my number to recruiters" (Profile > About you); hidden from recruiter views when false
+  phoneVisible: boolean().notNull().default(true),
   jobTitleOrDesiredRole: text(),
   yearsOfExperience: text(),
   professionalSummary: text(),
+  // Structured location from onboarding; `location` above stays the display string ("Austin, TX")
+  // that talent search and AI matching already read (candidate.service.ts `deriveLocation`)
+  country: text(),
+  city: text(),
+  state: text(),
+  postalCode: text(),
+  willingToRelocate: boolean().notNull().default(false),
+  // Job preferences (values in modules/candidates/candidate.constants.ts)
+  desiredJobTypes: textArray(),
+  desiredWorkSettings: textArray(),
+  desiredPayMin: integer(),
+  desiredPayPeriod: text({ enum: PAY_PERIODS }),
+  availability: text({ enum: AVAILABILITY_OPTIONS }),
+  workAuthorized: boolean(),
+  requiresSponsorship: boolean(),
+  securityClearance: text({ enum: SECURITY_CLEARANCES }),
+  // Experience
+  educationLevel: text({ enum: EDUCATION_LEVELS }),
+  recentJobTitle: text(),
+  recentEmployer: text(),
+  // Profile page (docs/simplified-candidate-pages.md): several desired titles, schedules, sectors
+  // and work history. jobTitleOrDesiredRole / recentJobTitle / recentEmployer mirror the first entries.
+  desiredJobTitles: textArray(),
+  workSchedules: textArray(),
+  workAreas: textArray(),
+  experiences: jsonb().$type<CandidateExperience[]>().notNull().default([]),
   // Visible to employers in talent search (#60); candidates can opt out
   searchable: boolean().notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
   check('candidate_profiles_resume_parsing_check', sql`${t.resumeParsingStatus} IN (${oneOf(RESUME_PARSING_STATUSES)})`),
+  check('candidate_profiles_pay_period_check', sql`${t.desiredPayPeriod} IN (${oneOf(PAY_PERIODS)})`),
+  check('candidate_profiles_availability_check', sql`${t.availability} IN (${oneOf(AVAILABILITY_OPTIONS)})`),
+  check('candidate_profiles_clearance_check', sql`${t.securityClearance} IN (${oneOf(SECURITY_CLEARANCES)})`),
+  check('candidate_profiles_education_check', sql`${t.educationLevel} IN (${oneOf(EDUCATION_LEVELS)})`),
+  check('candidate_profiles_pay_min_check', sql`${t.desiredPayMin} >= 0`),
 ]);
 
 export const employerProfiles = pgTable('employer_profiles', {
@@ -146,6 +193,11 @@ export const jobs = pgTable('jobs', {
   salaryMax: integer(),
   currency: text().default('USD'),
   locationType: text({ enum: LOCATION_TYPES }),
+  // Filled from `location` by the API (modules/locations/geo.ts) for the distance and state filters
+  latitude: doublePrecision(),
+  longitude: doublePrecision(),
+  locationState: text(),
+  experienceLevel: text({ enum: EXPERIENCE_LEVELS }),
   residencyRequired: boolean().notNull().default(false),
   usCitizenRequired: boolean().notNull().default(false),
   numberOfHires: integer(),
@@ -170,6 +222,7 @@ export const jobs = pgTable('jobs', {
   check('jobs_status_check', sql`${t.status} IN (${oneOf(JOB_STATUSES)})`),
   check('jobs_employment_type_check', sql`${t.employmentType} IN (${oneOf(EMPLOYMENT_TYPES)})`),
   check('jobs_department_check', sql`${t.department} IN (${oneOf(ALL_DEPARTMENTS)})`),
+  check('jobs_experience_level_check', sql`${t.experienceLevel} IS NULL OR ${t.experienceLevel} IN (${oneOf(EXPERIENCE_LEVELS)})`),
   check('jobs_number_of_hires_check', sql`${t.numberOfHires} IS NULL OR ${t.numberOfHires} >= 1`),
 ]);
 

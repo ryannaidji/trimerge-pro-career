@@ -4,6 +4,7 @@ import { findUserById } from '../users/user.queries';
 import { upsertCandidateProfile } from '../candidates/candidate.service';
 import { storeFile, StoredFile } from '../../lib/storage';
 import { extractResumeText } from './resume-parser.service';
+import { extractProfileSuggestions } from './resume-profile-extractor';
 
 function sanitizeOriginalName(filename: string) {
   return filename
@@ -92,6 +93,8 @@ export const resumeService = {
         textLength: resumeParsingStatus === 'SUCCESS' ? resumeText.length : 0,
         parsingError: resumeParsingStatus === 'FAILED' ? resumeParsingError : undefined,
       },
+      // Pre-fill for the onboarding wizard, so the file is not sent a second time to /parse
+      suggestions: resumeParsingStatus === 'SUCCESS' ? extractProfileSuggestions(resumeText) : null,
     };
   },
 };

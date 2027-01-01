@@ -10,6 +10,12 @@ type GetJobsParams = {
   department?: string
   location?: string
   search?: string
+  // Browse jobs filters (docs/job-search-filters.md)
+  radius?: number
+  payMin?: number
+  experienceLevel?: string
+  postedWithin?: number
+  sort?: 'relevance' | 'date'
 }
 
 export const useGetJobs = () => {
@@ -30,6 +36,9 @@ export const useGetJobs = () => {
       if (params.department) qs.append('department', params.department)
       if (params.location) qs.append('location', params.location)
       if (params.search) qs.append('search', params.search)
+      for (const key of ['radius', 'payMin', 'experienceLevel', 'postedWithin', 'sort'] as const) {
+        if (params[key] !== undefined && params[key] !== '') qs.append(key, String(params[key]))
+      }
 
       const url = `${API_URL}/api/v1/jobs${qs.toString() ? `?${qs.toString()}` : ''}`
       const token = typeof window !== 'undefined' ? localStorage.getItem('tm_token') : null

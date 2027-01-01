@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMin slice">
+  <!-- Find jobs page backdrop, drawn from the TriMergePRO logo mark (gold, blue and gray panels
+       split by white diagonals, with the white dot). See docs/browse-jobs-layout.md. Author: Ryan Naidji -->
+  <defs>
+    <g id="mark">
+      <path d="M64 0h452a64 64 0 0 1 64 64v114L0 293V64A64 64 0 0 1 64 0z" fill="#e0af27"/>
+      <circle cx="350" cy="115" r="72" fill="#fff"/>
+      <path d="M0 303l355 16-144 261H64A64 64 0 0 1 0 516z" fill="#0a52a0"/>
+      <path d="M580 207v309a64 64 0 0 1-64 64H243z" fill="#939598"/>
+    </g>
+  </defs>
+  <!-- Large mark leaving the top right corner -->
+  <use href="#mark" transform="translate(1050 -80) rotate(-10 290 290) scale(0.8)" opacity="0.15"/>
+  <!-- Smaller echo on the left -->
+  <use href="#mark" transform="translate(-110 120) rotate(8 290 290) scale(0.5)" opacity="0.11"/>
+  <!-- The gold dot of the "i" -->
+  <circle cx="300" cy="86" r="18" fill="#e0af27" opacity="0.22"/>
+  <circle cx="1010" cy="400" r="11" fill="#0a52a0" opacity="0.12"/>
+</svg>

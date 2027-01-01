@@ -4,7 +4,8 @@ import { applications, jobs, users, type JobRow } from '../../db/schema';
 import { isUuid, likePattern, publicJob } from '../../db/mappers';
 import { AppError } from '../../utils/app-error';
 import { formatJob } from '../../utils/response-formatters';
-import { CreateJobInput, UpdateJobInput, ListJobsQuery, MyJobsQuery } from './job.schemas';
+import { CreateJobInput, UpdateJobInput, ListJobsQuery, MyJobsQuery, listJobsQuerySchema } from './job.schemas';
+import { parsePlace } from '../locations/geo';
 
 // Tags are compared without case; the first spelling is kept
 export function normalizeTags(tags: string[] | undefined): string[] | undefined {
@@ -51,6 +52,80 @@ export function jobLocationFilter(location: string): SQL {
   return ilike(jobs.location, searchPattern(location));
 }
 
+// ── Browse jobs filters (docs/job-search-filters.md) ──────────────────────────
+const DEFAULT_RADIUS_MILES = 25;
+// Pay per year: hours x 2,080, days x 260, weeks x 52, months x 12
+const yearlyPay = sql`(COALESCE(${jobs.salaryMax}, ${jobs.salaryMin}) * CASE ${jobs.payRate}
+  WHEN 'HOUR' THEN 2080 WHEN 'DAY' THEN 260 WHEN 'WEEK' THEN 52 WHEN 'MONTH' THEN 12 ELSE 1 END)`;
+const milesFrom = (lat: number, lng: number) => sql`(3958.8 * 2 * asin(sqrt(
+  power(sin(radians(${jobs.latitude} - ${lat}) / 2), 2) +
+  cos(radians(${lat})) * cos(radians(${jobs.latitude})) * power(sin(radians(${jobs.longitude} - ${lng}) / 2), 2))))`;
+
+/** Where: "Remote", a state, or a city with a radius (falls back to matching the text). */
+function whereFilter(location: string, radius: number | undefined): SQL {
+  if (/^remote$/i.test(location.trim())) return or(eq(jobs.locationType, 'REMOTE'), jobLocationFilter('remote'))!;
+  const place = parsePlace(location);
+  if (place && !place.city) return or(eq(jobs.locationState, place.state), jobLocationFilter(location))!;
+  if (place?.lat !== undefined && place.lng !== undefined) {
+    const miles = Math.max(radius ?? DEFAULT_RADIUS_MILES, 1); // 0 ("exact location") = the same city
+    return or(sql`${jobs.latitude} IS NOT NULL AND ${milesFrom(place.lat, place.lng)} <= ${miles}`, jobLocationFilter(place.city!))!;
+  }
+  return jobLocationFilter(location);
+}
+
+/** Read the list query (raw strings from the URL) and build the shared filter conditions and order. */
+export function jobListFilters(raw: unknown): { query: ListJobsQuery; conditions: SQL[]; orderBy: SQL[] } {
+  // page and limit stay lenient (pageParams below), as before
+  const parsed = listJobsQuerySchema.omit({ page: true, limit: true }).safeParse(raw ?? {});
+  if (!parsed.success) throw new AppError('Invalid search filters', 400);
+  const r = (raw ?? {}) as { page?: unknown; limit?: unknown };
+  const q = { ...parsed.data, page: r.page, limit: r.limit } as unknown as ListJobsQuery;
+  const conditions: SQL[] = [];
+  if (q.employmentType) conditions.push(eq(jobs.employmentType, q.employmentType));
+  if (q.department) conditions.push(eq(jobs.department, q.department));
+  if (q.location) conditions.push(whereFilter(q.location, q.radius));
+  if (q.search) conditions.push(jobKeywordFilter(q.search));
+  if (q.experienceLevel) conditions.push(eq(jobs.experienceLevel, q.experienceLevel));
+  if (q.payMin) conditions.push(sql`${yearlyPay} >= ${q.payMin}`);
+  if (q.postedWithin) conditions.push(sql`${jobs.createdAt} >= now() - make_interval(days => ${q.postedWithin})`);
+
+  // Sort: "date" = newest first. "relevance" (default) = title matches first, then skill matches,
+  // then the closest jobs when a city is searched, then newest.
+  const newest = [desc(jobs.createdAt), desc(jobs.id)];
+  const orderBy: SQL[] = [];
+  if (q.sort !== 'date') {
+    if (q.search) {
+      const pattern = searchPattern(q.search);
+      orderBy.push(sql`CASE WHEN ${jobs.title} ILIKE ${pattern} THEN 0
+        WHEN EXISTS (SELECT 1 FROM unnest(${jobs.skills}) AS s(skill) WHERE s.skill ILIKE ${pattern}) THEN 1 ELSE 2 END`);
+    }
+    const place = q.location ? parsePlace(q.location) : null;
+    if (place?.lat !== undefined && place.lng !== undefined) orderBy.push(sql`${milesFrom(place.lat, place.lng)} ASC NULLS LAST`);
+  }
+  orderBy.push(...newest);
+  return { query: q, conditions, orderBy };
+}
+
+/** Coordinates and state for a job location, or nulls when it is not a known US place. */
+export function geoColumns(location: string | null | undefined) {
+  const place = parsePlace(location);
+  return { latitude: place?.lat ?? null, longitude: place?.lng ?? null, locationState: place?.state ?? null };
+}
+
+/** Fill coordinates for jobs saved before they were computed (run at startup; cheap, local data). */
+export async function backfillJobCoordinates() {
+  const rows = await db.select({ id: jobs.id, location: jobs.location }).from(jobs)
+    .where(sql`${jobs.location} IS NOT NULL AND ${jobs.locationState} IS NULL AND ${jobs.latitude} IS NULL`);
+  let updated = 0;
+  for (const row of rows) {
+    const geo = geoColumns(row.location);
+    if (!geo.locationState) continue;
+    await db.update(jobs).set(geo).where(eq(jobs.id, row.id));
+    updated++;
+  }
+  return updated;
+}
+
 // The job has this tag (any case)
 const hasTag = (tag: string) =>
   sql`EXISTS (SELECT 1 FROM unnest(${jobs.tags}) AS t(tag) WHERE lower(t.tag) = lower(${tag}))`;
@@ -65,6 +140,7 @@ function jobValues(input: Partial<CreateJobInput>) {
     ...(salaryMin !== undefined && { salaryMin: roundSalary(salaryMin) }),
     ...(salaryMax !== undefined && { salaryMax: roundSalary(salaryMax) }),
     ...(tags && { tags: normalizeTags(tags) }),
+    ...(rest.location !== undefined && geoColumns(rest.location)),
   };
 }
 
@@ -97,20 +173,14 @@ export const jobService = {
     return { job: formatJob(job) };
   },
 
-  async list(query: ListJobsQuery) {
-    const { status, employmentType, department, location, search } = query;
+  async list(raw: unknown) {
+    const { query, conditions, orderBy } = jobListFilters(raw);
     const { page, limit, offset } = pageParams(query.page, query.limit, 10);
-
-    const conditions: SQL[] = [];
-    if (status) conditions.push(eq(jobs.status, status));
-    if (employmentType) conditions.push(eq(jobs.employmentType, employmentType));
-    if (department) conditions.push(eq(jobs.department, department));
-    if (location) conditions.push(jobLocationFilter(location));
-    if (search) conditions.push(jobKeywordFilter(search));
+    if (query.status) conditions.push(eq(jobs.status, query.status));
     const where = conditions.length ? and(...conditions) : undefined;
 
     const [rows, total] = await Promise.all([
-      db.select().from(jobs).where(where).orderBy(desc(jobs.createdAt), desc(jobs.id)).offset(offset).limit(limit),
+      db.select().from(jobs).where(where).orderBy(...orderBy).offset(offset).limit(limit),
       db.$count(jobs, where),
     ]);
 

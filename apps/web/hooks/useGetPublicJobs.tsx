@@ -9,6 +9,12 @@ type GetJobsParams = {
   department?: 'ENGINEERING' | 'MARKETING' | 'HR' | 'SALES' | 'DESIGN' | string
   location?: string
   search?: string
+  // Browse jobs filters (docs/job-search-filters.md)
+  radius?: number
+  payMin?: number
+  experienceLevel?: string
+  postedWithin?: number
+  sort?: 'relevance' | 'date'
 }
 
 export type PublicJob = {
@@ -58,6 +64,9 @@ export const useGetPublicJobs = () => {
       if (params.department) qs.append('department', String(params.department))
       if (params.location) qs.append('location', params.location)
       if (params.search) qs.append('search', params.search)
+      for (const key of ['radius', 'payMin', 'experienceLevel', 'postedWithin', 'sort'] as const) {
+        if (params[key] !== undefined && params[key] !== '') qs.append(key, String(params[key]))
+      }
 
       const url = `${BASE_URL}?${qs.toString()}`
 

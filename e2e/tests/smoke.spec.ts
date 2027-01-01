@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 // Public pages render with their own title and a single h1 (#13, #44)
 const PUBLIC_PAGES: [string, RegExp][] = [
@@ -72,4 +73,17 @@ test('keyboard focus is visible (#24)', async ({ page }) => {
   await page.keyboard.press('Tab');
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement as Element).outlineStyle);
   expect(outline).not.toBe('none');
+});
+
+test('log in and sign up show the "Continue with" buttons (display only for now)', async ({ page }) => {
+  for (const path of ['/login', '/join-now']) {
+    await page.goto(path);
+    for (const name of ['Google', 'Microsoft', 'Apple', 'LinkedIn']) {
+      await expect(page.getByRole('button', { name: `Continue with ${name}` })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await expect(page.getByRole('status').filter({ hasText: "Continuing with Google isn't available yet" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+  }
 });

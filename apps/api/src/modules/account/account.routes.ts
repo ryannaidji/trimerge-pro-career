@@ -18,7 +18,7 @@ import { deleteStoredFile } from '../../lib/storage';
 import { adminService } from '../admin/admin.service';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { applications, candidateProfiles, employerProfiles, jobs, refreshTokens } from '../../db/schema';
+import { applications, candidateProfiles, employerProfiles, jobs, refreshTokens, users } from '../../db/schema';
 import { isUuid, publicJob, withId } from '../../db/mappers';
 import { findUserById } from '../users/user.queries';
 import { calculateSkillScore, getTextMatchScore, getTitleMatchScore } from '../dashboard/dashboard.service';
@@ -28,9 +28,10 @@ const router = Router();
 /** Remove every uploaded file that belongs to a user (resumes, cover letters, logo). */
 export async function deleteUserFiles(userId: string) {
   if (!isUuid(userId)) return;
-  const [[profile], [employer], appFiles] = await Promise.all([
+  const [[profile], [employer], [account], appFiles] = await Promise.all([
     db.select({ resumeUrl: candidateProfiles.resumeUrl }).from(candidateProfiles).where(eq(candidateProfiles.userId, userId)).limit(1),
     db.select({ logoUrl: employerProfiles.logoUrl }).from(employerProfiles).where(eq(employerProfiles.userId, userId)).limit(1),
+    db.select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, userId)).limit(1),
     db
       .select({ resumeFileUrl: applications.resumeFileUrl, coverLetterFileUrl: applications.coverLetterFileUrl })
       .from(applications)
@@ -39,6 +40,7 @@ export async function deleteUserFiles(userId: string) {
   const urls = [
     profile?.resumeUrl,
     employer?.logoUrl,
+    account?.avatarUrl,
     ...appFiles.flatMap((a) => [a.resumeFileUrl, a.coverLetterFileUrl]),
   ];
   await Promise.all(urls.map((u) => deleteStoredFile(u ?? undefined)));

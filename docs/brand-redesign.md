@@ -54,7 +54,7 @@ feature and every route, and gives the site its own TriMerge identity.
   advisory AI ranking, searchable past applicants). It no longer reads like a product sold to other companies.
 
 ### Employer portal
-- **Shell** (`app/(employer)/employer/EmployerShell.tsx`): a navy sidebar, always labeled, replaces the grey icon
+- **Shell** (`app/(employer)/employer/EmployerShell.tsx`) — *replaced by a top navigation bar, see `docs/employer-portal.md`*: a navy sidebar, always labeled, replaces the grey icon
   rail. It holds the logo, a gold "Create a job post" button, the "Recruiting" links with a gold marker on the
   active page, and the signed-in recruiter at the bottom. On phones it becomes a horizontal icon bar (unchanged
   behavior).
